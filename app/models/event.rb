@@ -1,0 +1,82 @@
+# == Schema Information
+#
+# Table name: events
+#
+#  id           :bigint           not null, primary key
+#  auto_done    :boolean          default(FALSE), not null
+#  content      :text
+#  done_at      :datetime
+#  kind         :string           default("note"), not null
+#  scheduled_at :datetime
+#  status       :integer
+#  title        :string           default(""), not null
+#  created_at   :datetime         not null
+#  updated_at   :datetime         not null
+#  account_id   :bigint           not null
+#  contact_id   :bigint           not null
+#  deal_id      :bigint
+#
+# Indexes
+#
+#  index_events_on_contact_id_and_scheduled_at  (contact_id,scheduled_at)
+#  index_events_on_deal_id_and_scheduled_at     (deal_id,scheduled_at)
+#
+class Event < ApplicationRecord
+  DEAL_UPDATE_KINDS = %w[deal_stage_change deal_opened deal_won deal_lost deal_reopened].freeze
+
+  belongs_to :account
+  belongs_to :deal, optional: true, touch: true
+  belongs_to :contact
+
+  validates :kind, presence: true
+  validates :title, presence: true
+  validate :records_belong_to_account
+
+  enum kind: {
+    note: 'note',
+    activity: 'activity',
+    deal_stage_change: 'deal_stage_change',
+    deal_opened: 'deal_opened',
+    deal_won: 'deal_won',
+    deal_lost: 'deal_lost',
+    deal_reopened: 'deal_reopened'
+  }
+
+  enum status: { sent: 0, delivered: 1, read: 2, failed: 3 }
+
+  scope :to_do, -> { where(done_at: nil).order(:scheduled_at) }
+  scope :planned, -> { to_do.where(auto_done: false).where.not(scheduled_at: nil).order(:scheduled_at) }
+  scope :planned_overdue, -> { planned.where('scheduled_at < ?', Time.current) }
+  scope :planned_without_date, -> { to_do.where(auto_done: false, scheduled_at: nil) }
+  scope :done, -> { where.not(done_at: nil).order(done_at: :desc) }
+
+  def done?
+    done_at.present?
+  end
+
+  def done=(value)
+    value_boolean = ActiveRecord::Type::Boolean.new.cast(value)
+    return if value_boolean == done?
+
+    self.done_at = value_boolean ? Time.current : nil
+  end
+
+  def overdue?
+    !done? && scheduled_at.present? && Time.current > scheduled_at
+  end
+
+  def due_today?
+    !done? && scheduled_at.present? && scheduled_at.to_date == Time.current.to_date
+  end
+
+  private
+
+  def records_belong_to_account
+    [deal, contact].compact.each do |record|
+      next if record.account_id == account_id
+
+      errors.add(:base, 'all records must belong to the account')
+      break
+    end
+  end
+end

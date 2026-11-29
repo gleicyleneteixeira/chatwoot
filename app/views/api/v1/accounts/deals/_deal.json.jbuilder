@@ -1,0 +1,52 @@
+json.id deal.id
+json.name deal.name
+json.status deal.status
+json.priority_level deal.priority_level
+json.position deal.position
+json.amount_in_cents deal.amount_in_cents
+json.lost_reason deal.lost_reason
+json.won_at deal.won_at
+json.lost_at deal.lost_at
+json.pipeline_id deal.pipeline_id
+json.stage_id deal.stage_id
+json.contact_id deal.contact_id
+json.conversation_id deal.conversation_id
+json.creator_id deal.creator_id
+json.assignee_id deal.assignee_id
+json.created_at deal.created_at
+json.updated_at deal.updated_at
+json.contact do
+  json.id deal.contact.id
+  json.name deal.contact.name
+  json.email deal.contact.email
+  json.phone_number deal.contact.phone_number
+end
+if deal.conversation.present?
+  json.conversation do
+    json.id deal.conversation.id
+    json.display_id deal.conversation.display_id
+  end
+end
+if deal.creator.present?
+  json.creator do
+    json.id deal.creator.id
+    json.name deal.creator.name
+  end
+end
+if deal.assignee.present?
+  json.assignee do
+    json.id deal.assignee.id
+    json.name deal.assignee.name
+  end
+end
+next_event = deal.next_event_planned
+if next_event.present?
+  json.next_event do
+    json.id next_event.id
+    json.title next_event.title
+    json.scheduled_at next_event.scheduled_at
+    json.done next_event.done?
+    json.overdue next_event.overdue?
+    json.due_today next_event.due_today?
+  end
+end

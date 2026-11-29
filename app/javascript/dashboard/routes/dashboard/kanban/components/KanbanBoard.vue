@@ -1,0 +1,243 @@
+<script setup>
+import { ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import Draggable from 'vuedraggable';
+import DealCard from './DealCard.vue';
+
+const props = defineProps({
+  stages: {
+    type: Array,
+    default: () => [],
+  },
+  dealsByStage: {
+    type: Function,
+    required: true,
+  },
+});
+
+const emit = defineEmits([
+  'move-deal',
+  'select-deal',
+  'mark-as-won',
+  'request-lost',
+  'request-delete',
+  'add-stage',
+  'rename-stage',
+  'delete-stage',
+]);
+
+const { t } = useI18n();
+
+const localDeals = ref({});
+const wonZone = ref([]);
+const lostZone = ref([]);
+const deleteZone = ref([]);
+const newStageName = ref('');
+const editingStageId = ref(null);
+const editingStageName = ref('');
+
+const syncLocalDeals = () => {
+  const next = {};
+  props.stages.forEach(stage => {
+    next[stage.id] = [...props.dealsByStage(stage.id)];
+  });
+  localDeals.value = next;
+};
+
+watch(
+  () => props.stages.flatMap(stage => props.dealsByStage(stage.id)),
+  syncLocalDeals,
+  { immediate: true, deep: true }
+);
+
+const formattedTotal = amountInCents => {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format((amountInCents || 0) / 100);
+};
+
+const positionForMove = (stageId, movedDealId) => {
+  const list = localDeals.value[stageId] || [];
+  const index = list.findIndex(deal => deal.id === movedDealId);
+  const previous = list[index - 1];
+  const next = list[index + 1];
+  if (next) return next.position - 1;
+  if (previous) return previous.position + 1;
+  return 1;
+};
+
+const onDragEnd = (stageId, event) => {
+  const movedDealId = Number(event.item?.dataset?.dealId);
+  if (!movedDealId) return;
+  emit('move-deal', {
+    id: movedDealId,
+    stageId,
+    position: positionForMove(stageId, movedDealId),
+  });
+};
+
+const dropZones = {
+  won: wonZone,
+  lost: lostZone,
+  delete: deleteZone,
+};
+
+const onDropZoneAdd = (zoneName, event) => {
+  const movedDealId = Number(event.item?.dataset?.dealId);
+  const zoneList = dropZones[zoneName].value;
+  zoneList.splice(0, zoneList.length);
+  if (!movedDealId) return;
+  if (zoneName === 'won') emit('mark-as-won', movedDealId);
+  if (zoneName === 'lost') emit('request-lost', movedDealId);
+  if (zoneName === 'delete') emit('request-delete', movedDealId);
+};
+
+const startRenameStage = stage => {
+  editingStageId.value = stage.id;
+  editingStageName.value = stage.name;
+};
+
+const confirmRenameStage = stage => {
+  const name = editingStageName.value.trim();
+  editingStageId.value = null;
+  if (name && name !== stage.name) {
+    emit('rename-stage', { id: stage.id, name });
+  }
+};
+</script>
+
+<template>
+  <div class="flex flex-1 gap-4 overflow-x-auto pb-4">
+    <div
+      v-for="stage in stages"
+      :key="stage.id"
+      class="flex w-72 shrink-0 flex-col rounded-xl bg-slate-100 p-2"
+    >
+      <div class="mb-2 px-1">
+        <div class="flex items-center justify-between gap-2">
+          <input
+            v-if="editingStageId === stage.id"
+            v-model="editingStageName"
+            type="text"
+            class="w-full rounded border border-slate-300 px-2 py-1 text-sm"
+            @blur="confirmRenameStage(stage)"
+            @keyup.enter="confirmRenameStage(stage)"
+          />
+          <button
+            v-else
+            type="button"
+            class="truncate text-left text-sm font-semibold text-slate-800 hover:underline"
+            @click="startRenameStage(stage)"
+          >
+            {{ stage.name }}
+          </button>
+          <button
+            type="button"
+            class="shrink-0 text-slate-400 hover:text-red-500"
+            :title="t('KANBAN.DELETE')"
+            @click="$emit('delete-stage', stage)"
+          >
+            <span class="i-lucide-trash-2 text-base" />
+          </button>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ stage.total_deals }} {{ t('KANBAN.DEALS') }} ·
+          {{ formattedTotal(stage.total_amount_in_cents) }}
+        </p>
+      </div>
+      <Draggable
+        v-model="localDeals[stage.id]"
+        :data-stage-id="stage.id"
+        group="kanban"
+        item-key="id"
+        tag="div"
+        class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto"
+        @end="onDragEnd(stage.id, $event)"
+      >
+        <template #item="{ element }">
+          <div :data-deal-id="element.id" @click="$emit('select-deal', element)">
+            <DealCard :deal="element" />
+          </div>
+        </template>
+      </Draggable>
+      <p
+        v-if="dealsByStage(stage.id).length === 0"
+        class="px-1 py-2 text-center text-xs text-slate-400"
+      >
+        {{ t('KANBAN.NO_DEALS') }}
+      </p>
+    </div>
+    <div class="flex w-72 shrink-0 flex-col gap-2">
+      <div class="rounded-xl bg-slate-100 p-2">
+        <input
+          v-model="newStageName"
+          type="text"
+          class="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+          :placeholder="t('KANBAN.NEW_STAGE')"
+          @keyup.enter="
+            newStageName.trim() && $emit('add-stage', newStageName.trim());
+            newStageName = '';
+          "
+        />
+        <button
+          type="button"
+          class="mt-2 w-full rounded-lg bg-woot-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-woot-600"
+          @click="
+            newStageName.trim() && $emit('add-stage', newStageName.trim());
+            newStageName = '';
+          "
+        >
+          {{ t('KANBAN.ADD_STAGE') }}
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="mt-2 flex flex-wrap gap-2">
+    <Draggable
+      v-model="wonZone"
+      group="kanban"
+      item-key="id"
+      tag="div"
+      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-green-400 bg-green-50 px-3 py-2 text-sm font-medium text-green-700"
+      @add="onDropZoneAdd('won', $event)"
+    >
+      <template #item>
+        <span />
+      </template>
+      <template #footer>
+        <span>{{ t('KANBAN.MARK_AS_WON') }}</span>
+      </template>
+    </Draggable>
+    <Draggable
+      v-model="lostZone"
+      group="kanban"
+      item-key="id"
+      tag="div"
+      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-red-400 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+      @add="onDropZoneAdd('lost', $event)"
+    >
+      <template #item>
+        <span />
+      </template>
+      <template #footer>
+        <span>{{ t('KANBAN.MARK_AS_LOST') }}</span>
+      </template>
+    </Draggable>
+    <Draggable
+      v-model="deleteZone"
+      group="kanban"
+      item-key="id"
+      tag="div"
+      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-slate-400 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700"
+      @add="onDropZoneAdd('delete', $event)"
+    >
+      <template #item>
+        <span />
+      </template>
+      <template #footer>
+        <span>{{ t('KANBAN.DELETE_DEAL') }}</span>
+      </template>
+    </Draggable>
+  </div>
+</template>

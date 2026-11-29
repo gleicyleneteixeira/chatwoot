@@ -1,0 +1,9 @@
+json.id stage.id
+json.name stage.name
+json.position stage.position
+json.pipeline_id stage.pipeline_id
+json.created_at stage.created_at
+json.updated_at stage.updated_at
+json.total_amount_in_cents stage.total_amount_deals('all')
+json.total_deals stage.total_quantity_deals('all')
+json.open_deals stage.total_quantity_deals('open')

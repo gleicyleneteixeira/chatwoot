@@ -136,6 +136,17 @@ Rails.application.routes.draw do
             post :duplicate, on: :member
           end
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
+          resources :pipelines, only: [:index, :show, :create, :update, :destroy]
+          resources :stages, only: [:index, :show, :create, :update, :destroy]
+          resources :deals, only: [:index, :show, :create, :update, :destroy] do
+            member do
+              post :mark_as_won
+              post :mark_as_lost
+            end
+            scope module: :deals do
+              resources :events, only: [:index, :show, :create, :update, :destroy]
+            end
+          end
           resources :scheduled_messages, only: [:index, :create, :update, :destroy]
           resources :whatsapp_stickers, only: [:index, :create, :destroy] do
             delete :bulk_destroy, on: :collection

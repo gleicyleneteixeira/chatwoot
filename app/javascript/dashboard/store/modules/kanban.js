@@ -1,0 +1,329 @@
+import * as MutationHelpers from 'shared/helpers/vuex/mutationHelpers';
+import types from '../mutation-types';
+import PipelinesAPI from '../../api/pipelines';
+import StagesAPI from '../../api/stages';
+import DealsAPI from '../../api/deals';
+import DealEventsAPI from '../../api/dealEvents';
+
+export const state = {
+  pipelines: [],
+  stages: [],
+  deals: [],
+  dealEvents: [],
+  uiFlags: {
+    isFetching: false,
+    isFetchingBoard: false,
+    isCreating: false,
+    isUpdating: false,
+    isDeleting: false,
+  },
+};
+
+export const getters = {
+  getUIFlags(_state) {
+    return _state.uiFlags;
+  },
+  getPipelines(_state) {
+    return [..._state.pipelines].sort((a, b) => a.position - b.position);
+  },
+  getPipelineById: _state => id => {
+    return _state.pipelines.find(pipeline => pipeline.id === Number(id));
+  },
+  getStages: _state => pipelineId => {
+    return _state.stages
+      .filter(stage => stage.pipeline_id === Number(pipelineId))
+      .sort((a, b) => a.position - b.position);
+  },
+  getStageById: _state => id => {
+    return _state.stages.find(stage => stage.id === Number(id)) || {};
+  },
+  getDealsByStage: _state => stageId => {
+    return _state.deals
+      .filter(deal => deal.stage_id === Number(stageId))
+      .sort((a, b) => a.position - b.position);
+  },
+  getDealById: _state => id => {
+    return _state.deals.find(deal => deal.id === Number(id)) || {};
+  },
+  getDealEvents: _state => dealId => {
+    return _state.dealEvents.filter(event => event.deal_id === Number(dealId));
+  },
+};
+
+export const actions = {
+  getPipelines: async function getPipelines({ commit }) {
+    commit(types.SET_KANBAN_UI_FLAG, { isFetching: true });
+    try {
+      const response = await PipelinesAPI.get();
+      const pipelines = response.data.payload || [];
+      commit(types.SET_KANBAN_PIPELINES, pipelines);
+      commit(
+        types.SET_KANBAN_STAGES,
+        pipelines.flatMap(pipeline => pipeline.stages || [])
+      );
+      return pipelines;
+    } catch (error) {
+      // Ignore error
+      return [];
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isFetching: false });
+    }
+  },
+
+  getBoard: async function getBoard({ commit }, pipelineId) {
+    commit(types.SET_KANBAN_UI_FLAG, { isFetchingBoard: true });
+    try {
+      const response = await DealsAPI.getByPipeline(pipelineId);
+      commit(types.SET_KANBAN_DEALS, response.data.payload || []);
+    } catch (error) {
+      // Ignore error
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isFetchingBoard: false });
+    }
+  },
+
+  createPipeline: async function createPipeline({ commit }, pipelineObj) {
+    commit(types.SET_KANBAN_UI_FLAG, { isCreating: true });
+    try {
+      const response = await PipelinesAPI.create(pipelineObj);
+      commit(types.ADD_KANBAN_PIPELINE, response.data);
+      (response.data.stages || []).forEach(stage =>
+        commit(types.ADD_KANBAN_STAGE, stage)
+      );
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isCreating: false });
+    }
+  },
+
+  createStage: async function createStage({ commit }, stageObj) {
+    commit(types.SET_KANBAN_UI_FLAG, { isCreating: true });
+    try {
+      const response = await StagesAPI.create(stageObj);
+      commit(types.ADD_KANBAN_STAGE, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isCreating: false });
+    }
+  },
+
+  updateStage: async function updateStage({ commit }, { id, ...stageObj }) {
+    commit(types.SET_KANBAN_UI_FLAG, { isUpdating: true });
+    try {
+      const response = await StagesAPI.update(id, stageObj);
+      commit(types.EDIT_KANBAN_STAGE, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isUpdating: false });
+    }
+  },
+
+  deleteStage: async function deleteStage({ commit }, id) {
+    commit(types.SET_KANBAN_UI_FLAG, { isDeleting: true });
+    try {
+      await StagesAPI.delete(id);
+      commit(types.DELETE_KANBAN_STAGE, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isDeleting: false });
+    }
+  },
+
+  createDeal: async function createDeal({ commit }, dealObj) {
+    commit(types.SET_KANBAN_UI_FLAG, { isCreating: true });
+    try {
+      const response = await DealsAPI.create(dealObj);
+      commit(types.ADD_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isCreating: false });
+    }
+  },
+
+  updateDeal: async function updateDeal({ commit }, { id, ...dealObj }) {
+    commit(types.SET_KANBAN_UI_FLAG, { isUpdating: true });
+    try {
+      const response = await DealsAPI.update(id, dealObj);
+      commit(types.EDIT_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isUpdating: false });
+    }
+  },
+
+  moveDeal: async function moveDeal(
+    { commit },
+    { id, stageId, position }
+  ) {
+    try {
+      const response = await DealsAPI.update(id, {
+        stage_id: stageId,
+        position,
+      });
+      commit(types.EDIT_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  markDealAsWon: async function markDealAsWon({ commit }, id) {
+    try {
+      const response = await DealsAPI.markAsWon(id);
+      commit(types.EDIT_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  markDealAsLost: async function markDealAsLost(
+    { commit },
+    { id, lostReason }
+  ) {
+    try {
+      const response = await DealsAPI.markAsLost(id, lostReason);
+      commit(types.EDIT_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  deleteDeal: async function deleteDeal({ commit }, id) {
+    commit(types.SET_KANBAN_UI_FLAG, { isDeleting: true });
+    try {
+      await DealsAPI.delete(id);
+      commit(types.DELETE_KANBAN_DEAL, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isDeleting: false });
+    }
+  },
+
+  getDealEvents: async function getDealEvents({ commit }, dealId) {
+    try {
+      const response = await DealEventsAPI.get(dealId);
+      commit(types.SET_KANBAN_DEAL_EVENTS, response.data.payload || []);
+      return response.data.payload || [];
+    } catch (error) {
+      // Ignore error
+      return [];
+    }
+  },
+
+  createDealEvent: async function createDealEvent(
+    { commit },
+    { dealId, ...eventObj }
+  ) {
+    try {
+      const response = await DealEventsAPI.create(dealId, eventObj);
+      commit(types.ADD_KANBAN_DEAL_EVENT, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  updateDealEvent: async function updateDealEvent(
+    { commit },
+    { dealId, id, ...eventObj }
+  ) {
+    try {
+      const response = await DealEventsAPI.update(dealId, id, eventObj);
+      commit(types.EDIT_KANBAN_DEAL_EVENT, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  deleteDealEvent: async function deleteDealEvent(
+    { commit },
+    { dealId, id }
+  ) {
+    try {
+      await DealEventsAPI.delete(dealId, id);
+      commit(types.DELETE_KANBAN_DEAL_EVENT, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+};
+
+export const mutations = {
+  [types.SET_KANBAN_UI_FLAG](_state, data) {
+    _state.uiFlags = {
+      ..._state.uiFlags,
+      ...data,
+    };
+  },
+  [types.SET_KANBAN_PIPELINES](_state, pipelines) {
+    _state.pipelines = pipelines;
+  },
+  [types.ADD_KANBAN_PIPELINE](_state, pipeline) {
+    _state.pipelines.push(pipeline);
+  },
+  [types.EDIT_KANBAN_PIPELINE](_state, pipeline) {
+    MutationHelpers.update(_state.pipelines, pipeline);
+  },
+  [types.DELETE_KANBAN_PIPELINE](_state, pipelineId) {
+    MutationHelpers.destroy(_state.pipelines, pipelineId);
+  },
+  [types.SET_KANBAN_STAGES](_state, stages) {
+    _state.stages = stages;
+  },
+  [types.ADD_KANBAN_STAGE](_state, stage) {
+    _state.stages.push(stage);
+  },
+  [types.EDIT_KANBAN_STAGE](_state, stage) {
+    MutationHelpers.update(_state.stages, stage);
+  },
+  [types.DELETE_KANBAN_STAGE](_state, stageId) {
+    MutationHelpers.destroy(_state.stages, stageId);
+  },
+  [types.SET_KANBAN_DEALS](_state, deals) {
+    _state.deals = deals;
+  },
+  [types.ADD_KANBAN_DEAL](_state, deal) {
+    _state.deals.push(deal);
+  },
+  [types.EDIT_KANBAN_DEAL](_state, deal) {
+    MutationHelpers.update(_state.deals, deal);
+  },
+  [types.DELETE_KANBAN_DEAL](_state, dealId) {
+    MutationHelpers.destroy(_state.deals, dealId);
+  },
+  [types.SET_KANBAN_DEAL_EVENTS](_state, events) {
+    _state.dealEvents = events;
+  },
+  [types.ADD_KANBAN_DEAL_EVENT](_state, event) {
+    _state.dealEvents.push(event);
+  },
+  [types.EDIT_KANBAN_DEAL_EVENT](_state, event) {
+    MutationHelpers.update(_state.dealEvents, event);
+  },
+  [types.DELETE_KANBAN_DEAL_EVENT](_state, eventId) {
+    MutationHelpers.destroy(_state.dealEvents, eventId);
+  },
+};
+
+export default {
+  namespaced: true,
+  state,
+  getters,
+  actions,
+  mutations,
+};

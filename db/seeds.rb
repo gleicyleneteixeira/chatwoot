@@ -94,4 +94,12 @@ unless Rails.env.production?
   Seeders::MessageSeeder.create_sample_csat_collect_message conversation
 
   CannedResponse.create!(account: account, short_code: 'start', content: 'Hello welcome to chatwoot.')
+
+  # Default sales pipeline (Kanban) with the standard stages
+  sales_pipeline = Pipeline.find_or_create_by!(account: account, name: 'Sales')
+  %w[New\ Lead Qualification Proposal\ Sent Negotiation Closing].each_with_index do |stage_name, index|
+    Stage.find_or_create_by!(account: account, pipeline: sales_pipeline, name: stage_name) do |stage|
+      stage.position = index + 1
+    end
+  end
 end

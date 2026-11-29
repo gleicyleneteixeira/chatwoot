@@ -1,0 +1,15 @@
+json.id event.id
+json.kind event.kind
+json.title event.title
+json.content event.content
+json.scheduled_at event.scheduled_at
+json.done_at event.done_at
+json.done event.done?
+json.overdue event.overdue?
+json.due_today event.due_today?
+json.auto_done event.auto_done
+json.status event.status
+json.deal_id event.deal_id
+json.contact_id event.contact_id
+json.created_at event.created_at
+json.updated_at event.updated_at

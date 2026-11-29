@@ -214,6 +214,16 @@ export default {
       }
     },
 
+    onCreateDeal() {
+      this.$router.push({
+        name: 'kanban_dashboard',
+        query: {
+          conversation_id: this.currentChat.id,
+          contact_id: this.currentChat.meta?.sender?.id,
+        },
+      });
+    },
+
     onClickAssignPriority(selectedPriorityItem) {
       const isSamePriority =
         this.assignedPriority &&
@@ -296,6 +306,15 @@ export default {
           $t('CONVERSATION.PRIORITY.CHANGE_PRIORITY.INPUT_PLACEHOLDER')
         "
         @select="onClickAssignPriority"
+      />
+    </div>
+    <ContactDetailsItem compact :title="$t('KANBAN.TITLE')" />
+    <div class="px-3 pb-3">
+      <NextButton
+        xs
+        icon="i-lucide-kanban-square"
+        :label="$t('KANBAN.CREATE_FROM_CONVERSATION')"
+        @click="onCreateDeal"
       />
     </div>
     <ContactDetailsItem
