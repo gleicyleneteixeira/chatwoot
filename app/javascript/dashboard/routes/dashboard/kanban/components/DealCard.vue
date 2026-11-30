@@ -160,11 +160,11 @@ const taskDueText = computed(() => {
       </span>
     </div>
     <div
-      v-if="isVisible('priority') || (isVisible('amount') && deal.amount_in_cents > 0)"
+      v-if="(isVisible('priority') && deal.priority_level && deal.priority_level !== 'none') || (isVisible('amount') && deal.amount_in_cents > 0)"
       class="mt-2 flex items-center justify-between gap-2"
     >
       <span
-        v-if="isVisible('priority')"
+        v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
         class="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
       >
         <span class="i-lucide-flag" :class="priorityClass" />
@@ -177,7 +177,7 @@ const taskDueText = computed(() => {
         {{ formattedAmount }}
       </span>
     </div>
-    <div v-if="isVisible('next_task')" class="mt-2">
+    <div v-if="isVisible('next_task') && taskDueState !== 'none'" class="mt-2">
       <button
         type="button"
         class="flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs hover:opacity-80"
