@@ -2,6 +2,7 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   before_action :current_account
   before_action :fetch_deal, except: [:index, :create]
   before_action :check_authorization
+  before_action :resolve_conversation_id, only: [:create, :update]
 
   def index
     @deals = Current.account.deals.includes(:contact, :stage, :pipeline, :conversation, :creator, :assignee, :events)
@@ -43,6 +44,25 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
 
   def fetch_deal
     @deal = Current.account.deals.find(params[:id])
+  end
+
+  # A tela manda o número da conversa que aparece na URL (display_id), e não
+  # o id interno. O negócio guarda o id interno, então traduz aqui dentro da
+  # conta antes de salvar. Sem isso, o id 680 da URL apontava para outra
+  # conversa (de outra conta) e a validação recusava o negócio com 422.
+  def resolve_conversation_id
+    deal_params = params[:deal]
+    return unless deal_params.is_a?(ActionController::Parameters)
+
+    value = deal_params[:conversation_id]
+    return if value.blank?
+
+    conversation = Current.account.conversations.find_by(display_id: value)
+    if conversation
+      deal_params[:conversation_id] = conversation.id
+    else
+      render json: { message: 'Conversation not found' }, status: :unprocessable_entity
+    end
   end
 
   def permitted_params
