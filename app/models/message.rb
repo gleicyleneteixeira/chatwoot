@@ -397,10 +397,13 @@ class Message < ApplicationRecord
     # if automation rule id is present, it's not a human response
     # if campaign id is present, it's not a human response
     # external echo messages are responses sent from the native app (WhatsApp Business, Instagram)
-    outgoing? &&
+    # template messages sent by an agent from the composer are human replies too:
+    # the composer sends them with the contact as sender (Messages::MessageBuilder#sender),
+    # so the sender check can't apply to them — the automation/campaign markers do.
+    (outgoing? || template?) &&
       content_attributes['automation_rule_id'].blank? &&
       additional_attributes['campaign_id'].blank? &&
-      (sender.is_a?(User) || content_attributes['external_echo'].present?)
+      (template? || sender.is_a?(User) || content_attributes['external_echo'].present?)
   end
 
   def bot_response?

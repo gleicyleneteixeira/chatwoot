@@ -13,9 +13,13 @@ class Messages::NewMessageNotificationService
   delegate :conversation, :sender, :account, to: :message
 
   def notify_conversation_assignee
-    return if conversation.assignee.blank?
-    return if already_notified?(conversation.assignee)
     return if conversation.assignee == sender
+
+    if conversation.assignee.blank?
+      notify_inbox_members
+      return
+    end
+    return if already_notified?(conversation.assignee)
 
     NotificationBuilder.new(
       notification_type: 'assigned_conversation_new_message',
@@ -24,6 +28,27 @@ class Messages::NewMessageNotificationService
       primary_actor: message.conversation,
       secondary_actor: message
     ).perform
+  end
+
+  # Conversas sem responsável não têm a quem notificar por mensagem; sem isto,
+  # depois que a notificação única de criação da conversa era lida, nenhuma
+  # mensagem nova do contato voltava a aparecer na lista de notificações.
+  # Avisa os membros da caixa de entrada, como na criação da conversa.
+  def notify_inbox_members
+    return unless message.incoming?
+
+    conversation.inbox.members.each do |member|
+      next if member == sender
+      next if already_notified?(member)
+
+      NotificationBuilder.new(
+        notification_type: 'assigned_conversation_new_message',
+        user: member,
+        account: account,
+        primary_actor: message.conversation,
+        secondary_actor: message
+      ).perform
+    end
   end
 
   def notify_participating_users

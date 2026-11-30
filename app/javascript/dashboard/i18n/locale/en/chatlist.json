@@ -21,7 +21,7 @@
     },
     "FILTER_ALL": "All",
     "ASSIGNEE_TYPE_TABS": {
-      "waiting": "Waiting",
+      "waiting": "Unattended",
       "me": "Mine",
       "unassigned": "Unassigned",
       "all": "All",

@@ -50,13 +50,28 @@ class NotificationFinder
   end
 
   # Na aba de notificações só fica o que ainda espera resposta: a última
-  # mensagem da conversa precisa ser de entrada (recebida). Se o agente já
+  # mensagem real da conversa precisa ser de entrada (recebida). Se o agente já
   # respondeu, não há mais nada pendente ali e a notificação some da lista.
+  # "Mensagem real" é entrada, saída ou template, sem nota privada e sem
+  # mensagem de atividade (troca de responsável, de status etc.): uma atividade
+  # não é resposta, então não pode esconder a notificação. Sem nenhuma mensagem
+  # real ainda, a notificação continua visível.
   def filter_last_message_incoming
+    real_message_types = [
+      Message.message_types[:incoming],
+      Message.message_types[:outgoing],
+      Message.message_types[:template]
+    ].join(', ')
+    answered_message_types = [
+      Message.message_types[:outgoing],
+      Message.message_types[:template]
+    ].join(', ')
     @notifications = @notifications.where(
-      "EXISTS (SELECT 1 FROM messages WHERE messages.conversation_id = notifications.primary_actor_id " \
-      "AND messages.message_type = #{Message.message_types[:incoming]} " \
-      "AND messages.id = (SELECT MAX(m2.id) FROM messages m2 WHERE m2.conversation_id = messages.conversation_id))"
+      "NOT EXISTS (SELECT 1 FROM messages WHERE messages.conversation_id = notifications.primary_actor_id " \
+      "AND messages.message_type IN (#{answered_message_types}) " \
+      "AND messages.private = false " \
+      "AND messages.id = (SELECT MAX(m2.id) FROM messages m2 WHERE m2.conversation_id = messages.conversation_id " \
+      "AND m2.message_type IN (#{real_message_types}) AND m2.private = false))"
     )
   end
 
