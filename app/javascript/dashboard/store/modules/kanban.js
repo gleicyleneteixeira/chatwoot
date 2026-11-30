@@ -1,9 +1,19 @@
-import * as MutationHelpers from 'shared/helpers/vuex/mutationHelpers';
 import types from '../mutation-types';
 import PipelinesAPI from '../../api/pipelines';
 import StagesAPI from '../../api/stages';
 import DealsAPI from '../../api/deals';
 import DealEventsAPI from '../../api/dealEvents';
+
+// O store do kanban guarda listas diretas (pipelines, stages, deals...), não
+// um objeto com `.records`. Os helpers de MutationHelpers esperam
+// `state.records` e quebravam toda edição/exclusão na tela (o servidor
+// salvava, mas a tela mostrava erro e só atualizava com F5).
+const updateRecord = (list, record) => {
+  const index = list.findIndex(item => item.id === record.id);
+  if (index > -1) list[index] = record;
+};
+
+const removeRecord = (list, id) => list.filter(item => item.id !== id);
 
 export const state = {
   pipelines: [],
@@ -277,10 +287,10 @@ export const mutations = {
     _state.pipelines.push(pipeline);
   },
   [types.EDIT_KANBAN_PIPELINE](_state, pipeline) {
-    MutationHelpers.update(_state.pipelines, pipeline);
+    updateRecord(_state.pipelines, pipeline);
   },
   [types.DELETE_KANBAN_PIPELINE](_state, pipelineId) {
-    MutationHelpers.destroy(_state.pipelines, pipelineId);
+    _state.pipelines = removeRecord(_state.pipelines, pipelineId);
   },
   [types.SET_KANBAN_STAGES](_state, stages) {
     _state.stages = stages;
@@ -289,10 +299,10 @@ export const mutations = {
     _state.stages.push(stage);
   },
   [types.EDIT_KANBAN_STAGE](_state, stage) {
-    MutationHelpers.update(_state.stages, stage);
+    updateRecord(_state.stages, stage);
   },
   [types.DELETE_KANBAN_STAGE](_state, stageId) {
-    MutationHelpers.destroy(_state.stages, stageId);
+    _state.stages = removeRecord(_state.stages, stageId);
   },
   [types.SET_KANBAN_DEALS](_state, deals) {
     _state.deals = deals;
@@ -301,10 +311,10 @@ export const mutations = {
     _state.deals.push(deal);
   },
   [types.EDIT_KANBAN_DEAL](_state, deal) {
-    MutationHelpers.update(_state.deals, deal);
+    updateRecord(_state.deals, deal);
   },
   [types.DELETE_KANBAN_DEAL](_state, dealId) {
-    MutationHelpers.destroy(_state.deals, dealId);
+    _state.deals = removeRecord(_state.deals, dealId);
   },
   [types.SET_KANBAN_DEAL_EVENTS](_state, events) {
     _state.dealEvents = events;
@@ -313,10 +323,10 @@ export const mutations = {
     _state.dealEvents.push(event);
   },
   [types.EDIT_KANBAN_DEAL_EVENT](_state, event) {
-    MutationHelpers.update(_state.dealEvents, event);
+    updateRecord(_state.dealEvents, event);
   },
   [types.DELETE_KANBAN_DEAL_EVENT](_state, eventId) {
-    MutationHelpers.destroy(_state.dealEvents, eventId);
+    _state.dealEvents = removeRecord(_state.dealEvents, eventId);
   },
 };
 

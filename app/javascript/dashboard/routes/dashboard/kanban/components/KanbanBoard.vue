@@ -101,6 +101,9 @@ const startRenameStage = stage => {
 const confirmRenameStage = stage => {
   const name = editingStageName.value.trim();
   editingStageId.value = null;
+  // Reseta o texto para o nome atual: sem isso, o blur que dispara quando o
+  // campo some (após o Enter) mandaria o renomear de novo.
+  editingStageName.value = stage.name;
   if (name && name !== stage.name) {
     emit('rename-stage', { id: stage.id, name });
   }
