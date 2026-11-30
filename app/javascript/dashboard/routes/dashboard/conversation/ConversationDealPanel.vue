@@ -123,6 +123,10 @@ const onCreateDeal = () => {
   });
 };
 
+const onOpenKanban = () => {
+  router.push({ name: 'kanban_dashboard' });
+};
+
 watch(() => props.contactId, loadDeals);
 
 onMounted(loadDeals);
@@ -130,6 +134,22 @@ onMounted(loadDeals);
 
 <template>
   <div class="flex flex-col gap-3 px-1 py-2">
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="rounded-md bg-woot-500 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-woot-600"
+        @click="onCreateDeal"
+      >
+        {{ $t('KANBAN.CREATE_FROM_CONVERSATION') }}
+      </button>
+      <button
+        type="button"
+        class="rounded-md border border-n-weak px-2.5 py-1.5 text-xs font-medium text-n-slate-12 hover:bg-n-solid-2"
+        @click="onOpenKanban"
+      >
+        {{ $t('KANBAN.VIEW_KANBAN') }}
+      </button>
+    </div>
     <div v-if="isLoading" class="text-sm text-slate-500">
       {{ $t('KANBAN.LOADING') }}
     </div>
@@ -210,13 +230,6 @@ onMounted(loadDeals);
       <p class="text-sm text-n-slate-11">
         {{ $t('KANBAN.NO_DEALS_FOR_CONTACT') }}
       </p>
-      <button
-        type="button"
-        class="rounded-md bg-woot-500 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-woot-600"
-        @click="onCreateDeal"
-      >
-        {{ $t('KANBAN.CREATE_FROM_CONVERSATION') }}
-      </button>
     </div>
     <Dialog
       ref="confirmDialogRef"
