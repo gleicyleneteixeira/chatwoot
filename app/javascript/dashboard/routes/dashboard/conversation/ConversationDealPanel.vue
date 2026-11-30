@@ -1,0 +1,230 @@
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
+import { useStore } from 'vuex';
+import { useAlert } from 'dashboard/composables';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+
+const props = defineProps({
+  conversationId: {
+    type: [Number, String],
+    required: true,
+  },
+  contactId: {
+    type: [Number, String],
+    default: null,
+  },
+});
+
+const { t } = useI18n();
+const store = useStore();
+const router = useRouter();
+
+const isLoading = ref(false);
+const confirmDialogRef = ref(null);
+const dealToDelete = ref(null);
+
+const deals = computed(() => store.getters['kanban/getContactDeals']);
+
+const stagesFor = pipelineId =>
+  store.getters['kanban/getStages'](pipelineId);
+
+const loadDeals = async () => {
+  if (!props.contactId) return;
+  isLoading.value = true;
+  try {
+    await store.dispatch('kanban/getPipelines');
+    await store.dispatch('kanban/getContactDeals', props.contactId);
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+const refresh = () =>
+  store.dispatch('kanban/getContactDeals', props.contactId);
+
+const formatAmount = cents =>
+  new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format((cents || 0) / 100);
+
+const statusLabel = deal => {
+  if (deal.status === 'won') return t('KANBAN.STATUS_WON');
+  if (deal.status === 'lost') return t('KANBAN.STATUS_LOST');
+  return t('KANBAN.STATUS_OPEN');
+};
+
+const statusBadgeClass = deal => {
+  if (deal.status === 'won') return 'bg-green-100 text-green-800';
+  if (deal.status === 'lost') return 'bg-red-100 text-red-800';
+  return 'bg-slate-100 text-slate-700';
+};
+
+const onMoveStage = async (deal, stageId) => {
+  try {
+    await store.dispatch('kanban/moveDeal', {
+      id: deal.id,
+      stageId: Number(stageId),
+      position: deal.position,
+    });
+    await refresh();
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const onMarkAsWon = async deal => {
+  try {
+    await store.dispatch('kanban/markDealAsWon', deal.id);
+    await refresh();
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const onMarkAsLost = async deal => {
+  try {
+    await store.dispatch('kanban/markDealAsLost', {
+      id: deal.id,
+      lostReason: '',
+    });
+    await refresh();
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const onRequestDelete = deal => {
+  dealToDelete.value = deal;
+  confirmDialogRef.value?.open?.();
+};
+
+const onConfirmDialog = async () => {
+  const deal = dealToDelete.value;
+  dealToDelete.value = null;
+  if (!deal) return;
+  try {
+    await store.dispatch('kanban/deleteDeal', deal.id);
+    await refresh();
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const onCreateDeal = () => {
+  router.push({
+    name: 'kanban_dashboard',
+    query: {
+      conversation_id: props.conversationId,
+      contact_id: props.contactId,
+    },
+  });
+};
+
+watch(() => props.contactId, loadDeals);
+
+onMounted(loadDeals);
+</script>
+
+<template>
+  <div class="flex flex-col gap-3 px-1 py-2">
+    <div v-if="isLoading" class="text-sm text-slate-500">
+      {{ $t('KANBAN.LOADING') }}
+    </div>
+    <template v-else-if="deals.length">
+      <div
+        v-for="deal in deals"
+        :key="deal.id"
+        class="flex flex-col gap-2 rounded-lg border border-n-weak bg-n-solid-1 p-3"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-sm font-medium text-n-slate-12">
+            {{ deal.name }}
+          </span>
+          <span
+            class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+            :class="statusBadgeClass(deal)"
+          >
+            {{ statusLabel(deal) }}
+          </span>
+        </div>
+        <span class="text-sm font-semibold text-n-slate-12">
+          {{ formatAmount(deal.amount_in_cents) }}
+        </span>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-n-slate-11">
+            {{ $t('KANBAN.STAGE') }}
+          </span>
+          <select
+            :value="deal.stage_id"
+            :disabled="deal.status !== 'open'"
+            class="w-full rounded-md border border-n-weak bg-n-solid-2 px-2 py-1.5 text-sm text-n-slate-12"
+            @change="onMoveStage(deal, $event.target.value)"
+          >
+            <option
+              v-for="stage in stagesFor(deal.pipeline_id)"
+              :key="stage.id"
+              :value="stage.id"
+            >
+              {{ stage.name }}
+            </option>
+          </select>
+        </label>
+        <div v-if="deal.status === 'open'" class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="rounded-md bg-green-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-green-700"
+            @click="onMarkAsWon(deal)"
+          >
+            {{ $t('KANBAN.MARK_AS_WON') }}
+          </button>
+          <button
+            type="button"
+            class="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+            @click="onMarkAsLost(deal)"
+          >
+            {{ $t('KANBAN.MARK_AS_LOST') }}
+          </button>
+          <button
+            type="button"
+            class="rounded-md border border-n-weak px-2.5 py-1.5 text-xs font-medium text-n-slate-12 hover:bg-n-solid-2"
+            @click="onRequestDelete(deal)"
+          >
+            {{ $t('KANBAN.DELETE') }}
+          </button>
+        </div>
+        <div v-else class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="rounded-md border border-n-weak px-2.5 py-1.5 text-xs font-medium text-n-slate-12 hover:bg-n-solid-2"
+            @click="onRequestDelete(deal)"
+          >
+            {{ $t('KANBAN.DELETE') }}
+          </button>
+        </div>
+      </div>
+    </template>
+    <div v-else class="flex flex-col items-start gap-2">
+      <p class="text-sm text-n-slate-11">
+        {{ $t('KANBAN.NO_DEALS_FOR_CONTACT') }}
+      </p>
+      <button
+        type="button"
+        class="rounded-md bg-woot-500 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-woot-600"
+        @click="onCreateDeal"
+      >
+        {{ $t('KANBAN.CREATE_FROM_CONVERSATION') }}
+      </button>
+    </div>
+    <Dialog
+      ref="confirmDialogRef"
+      type="alert"
+      :title="$t('KANBAN.DELETE_DEAL')"
+      :description="$t('KANBAN.DELETE_DEAL_CONFIRM')"
+      :confirm-button-label="$t('KANBAN.DELETE')"
+      @confirm="onConfirmDialog"
+    />
+  </div>
+</template>

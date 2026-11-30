@@ -19,6 +19,7 @@ export const state = {
   pipelines: [],
   stages: [],
   deals: [],
+  contactDeals: [],
   dealEvents: [],
   uiFlags: {
     isFetching: false,
@@ -55,6 +56,9 @@ export const getters = {
   getDealById: _state => id => {
     return _state.deals.find(deal => deal.id === Number(id)) || {};
   },
+  getContactDeals(_state) {
+    return _state.contactDeals;
+  },
   getDealEvents: _state => dealId => {
     return _state.dealEvents.filter(event => event.deal_id === Number(dealId));
   },
@@ -89,6 +93,18 @@ export const actions = {
       // Ignore error
     } finally {
       commit(types.SET_KANBAN_UI_FLAG, { isFetchingBoard: false });
+    }
+  },
+
+  getContactDeals: async function getContactDeals({ commit }, contactId) {
+    try {
+      const response = await DealsAPI.getByContact(contactId);
+      const deals = response.data.payload || [];
+      commit(types.SET_KANBAN_CONTACT_DEALS, deals);
+      return deals;
+    } catch (error) {
+      commit(types.SET_KANBAN_CONTACT_DEALS, []);
+      return [];
     }
   },
 
@@ -306,6 +322,9 @@ export const mutations = {
   },
   [types.SET_KANBAN_DEALS](_state, deals) {
     _state.deals = deals;
+  },
+  [types.SET_KANBAN_CONTACT_DEALS](_state, deals) {
+    _state.contactDeals = deals;
   },
   [types.ADD_KANBAN_DEAL](_state, deal) {
     _state.deals.push(deal);

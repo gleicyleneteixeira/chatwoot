@@ -13,6 +13,7 @@ import { useConversationSidepanel } from 'dashboard/composables/useConversationS
 import AccordionItem from 'dashboard/components/Accordion/AccordionItem.vue';
 import ContactConversations from './ContactConversations.vue';
 import ConversationAction from './ConversationAction.vue';
+import ConversationDealPanel from './ConversationDealPanel.vue';
 import ConversationParticipant from './ConversationParticipant.vue';
 import GroupContacts from './GroupContacts.vue';
 import ContactInfo from './contact/ContactInfo.vue';
@@ -188,6 +189,27 @@ onMounted(() => {
               <ConversationAction
                 :conversation-id="conversationId"
                 :inbox-id="inboxId"
+              />
+            </AccordionItem>
+          </div>
+          <div
+            v-else-if="
+              shouldShowSidebarItem(element) &&
+              element.name === 'kanban_pipeline'
+            "
+          >
+            <AccordionItem
+              :title="$t('KANBAN.SIDEBAR_TITLE')"
+              :is-open="isContactSidebarItemOpen('is_kanban_pipeline_open')"
+              compact
+              @toggle="
+                value =>
+                  toggleSidebarUIState('is_kanban_pipeline_open', value)
+              "
+            >
+              <ConversationDealPanel
+                :conversation-id="conversationId"
+                :contact-id="contactId"
               />
             </AccordionItem>
           </div>
