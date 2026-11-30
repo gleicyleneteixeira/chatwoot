@@ -10,6 +10,10 @@ class DealsAPI extends ApiClient {
     return axios.get(`${this.url}?pipeline_id=${pipelineId}`);
   }
 
+  getByContact(contactId) {
+    return axios.get(`${this.url}?contact_id=${contactId}`);
+  }
+
   markAsWon(id) {
     return axios.post(`${this.url}/${id}/mark_as_won`);
   }
