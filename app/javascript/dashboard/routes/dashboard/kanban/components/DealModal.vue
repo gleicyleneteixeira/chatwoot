@@ -46,8 +46,12 @@ const form = ref({
   amount: props.deal ? (props.deal.amount_in_cents || 0) / 100 : '',
   lost_reason: props.deal?.lost_reason || '',
   contact_id: props.deal?.contact_id || props.prefilledContactId || null,
+  // O campo mostra o número da conversa que aparece na tela (display_id),
+  // não o id interno — o servidor traduz antes de salvar.
   conversation_id:
-    props.deal?.conversation_id || props.prefilledConversationId || '',
+    props.deal?.conversation?.display_id ||
+    props.prefilledConversationId ||
+    '',
 });
 const contactQuery = ref(props.deal?.contact?.name || '');
 const selectedContactName = ref(props.deal?.contact?.name || '');
