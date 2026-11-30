@@ -103,10 +103,10 @@ const nextTaskLabel = computed(() => {
         {{ deal.contact?.name || '' }}
       </span>
       <router-link
-        v-if="deal.conversation_id"
+        v-if="deal.conversation?.display_id"
         :to="{
           name: 'inbox_conversation',
-          params: { conversation_id: deal.conversation_id },
+          params: { conversation_id: deal.conversation.display_id },
         }"
         class="shrink-0 text-woot-500 hover:underline"
         :title="t('KANBAN.CONVERSATION')"
