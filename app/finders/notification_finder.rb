@@ -34,6 +34,7 @@ class NotificationFinder
     find_all_notifications
     filter_snoozed_notifications
     filter_read_notifications
+    filter_last_message_incoming
   end
 
   def find_all_notifications
@@ -46,6 +47,17 @@ class NotificationFinder
 
   def filter_read_notifications
     @notifications = @notifications.where(read_at: nil) unless type_included?('read')
+  end
+
+  # Na aba de notificações só fica o que ainda espera resposta: a última
+  # mensagem da conversa precisa ser de entrada (recebida). Se o agente já
+  # respondeu, não há mais nada pendente ali e a notificação some da lista.
+  def filter_last_message_incoming
+    @notifications = @notifications.where(
+      "EXISTS (SELECT 1 FROM messages WHERE messages.conversation_id = notifications.primary_actor_id " \
+      "AND messages.message_type = #{Message.message_types[:incoming]} " \
+      "AND messages.id = (SELECT MAX(m2.id) FROM messages m2 WHERE m2.conversation_id = messages.conversation_id))"
+    )
   end
 
   def type_included?(type)

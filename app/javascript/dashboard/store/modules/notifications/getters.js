@@ -14,7 +14,13 @@ export const getters = {
   },
   getFilteredNotificationsV4: $state => filters => {
     const sortOrder = filters.sortOrder === 'desc' ? 'newest' : 'oldest';
-    const sortedNotifications = Object.values($state.records).sort((n1, n2) =>
+    // Na aba de notificações só fica o que ainda não foi visto. Ao abrir (ou
+    // marcar como lida) a notificação some da lista na hora. O filtro "Lidas"
+    // continua mostrando as já lidas, para rever.
+    const visibleNotifications = Object.values($state.records).filter(
+      notification => filters.type === 'read' || !notification.read_at
+    );
+    const sortedNotifications = visibleNotifications.sort((n1, n2) =>
       sortComparator(n1, n2, sortOrder)
     );
     return camelcaseKeys(sortedNotifications, { deep: true });
