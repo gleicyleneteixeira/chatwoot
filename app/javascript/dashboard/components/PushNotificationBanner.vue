@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { requestPushPermissions } from 'dashboard/helper/pushHelper';
+import { LocalStorage } from 'shared/helpers/localStorage';
 import SessionStorage from 'shared/helpers/sessionStorage';
 
 const props = defineProps({
@@ -66,7 +67,7 @@ const syncPushState = async () => {
 
 const dismiss = () => {
   isDismissed.value = true;
-  SessionStorage.set(dismissalKey.value, true);
+  LocalStorage.set(dismissalKey.value, true);
 };
 
 const activate = async () => {
@@ -99,7 +100,13 @@ const activate = async () => {
 };
 
 onMounted(() => {
-  isDismissed.value = Boolean(SessionStorage.get(dismissalKey.value));
+  // A dispensa fica no localStorage (não some ao fechar o navegador).
+  // Lê o sessionStorage também para respeitar quem já tinha dispensado
+  // quando a dispensa ainda era só da sessão.
+  isDismissed.value = Boolean(
+    LocalStorage.get(dismissalKey.value) ||
+      SessionStorage.get(dismissalKey.value)
+  );
   syncPushState();
   window.addEventListener('focus', syncPushState);
 });

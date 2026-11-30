@@ -25,6 +25,7 @@ const mountComponent = () =>
 
 describe('PushNotificationBanner', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     window.sessionStorage.clear();
     Object.defineProperty(window, 'chatwootConfig', {
       configurable: true,
@@ -71,7 +72,7 @@ describe('PushNotificationBanner', () => {
     expect(wrapper.text()).toContain('CHAT_LIST.PUSH_NOTIFICATIONS.DISABLED');
   });
 
-  it('dismisses the warning for the current browser session', async () => {
+  it('dismisses the warning and keeps it dismissed across browser sessions', async () => {
     const wrapper = mountComponent();
     await nextTick();
     await flushPromises();
@@ -82,7 +83,7 @@ describe('PushNotificationBanner', () => {
 
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
     expect(
-      window.sessionStorage.getItem('push-notification-banner-dismissed-16')
+      window.localStorage.getItem('push-notification-banner-dismissed-16')
     ).toBe('true');
   });
 
