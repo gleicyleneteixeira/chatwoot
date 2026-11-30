@@ -128,8 +128,17 @@ class Deal < ApplicationRecord
            else
              'deal_stage_change'
            end
+    from_stage_id = saved_change_to_stage_id&.first
+    from_stage = from_stage_id && Stage.find_by(id: from_stage_id)
     title = if saved_change_to_status?
               I18n.t("deals.history.status_#{status}", default: "Deal #{status}")
+            elsif from_stage
+              I18n.t(
+                'deals.history.stage_change_from_to',
+                from: from_stage.name,
+                to: stage.name,
+                default: "Moved from #{from_stage.name} to #{stage.name}"
+              )
             else
               I18n.t('deals.history.stage_change', stage: stage.name, default: "Moved to #{stage.name}")
             end

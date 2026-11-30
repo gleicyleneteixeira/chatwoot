@@ -196,12 +196,12 @@ const taskDueText = computed(() => {
     </div>
     <div
       v-if="visibleCustomFields.length > 0"
-      class="mt-2 flex flex-col gap-1"
+      class="mt-2 flex flex-col items-start gap-1"
     >
       <span
         v-for="field in visibleCustomFields"
         :key="field.id"
-        class="truncate text-xs text-slate-500 dark:text-slate-400"
+        class="max-w-full truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
       >
         {{ field.label }}: {{ field.value }}
       </span>

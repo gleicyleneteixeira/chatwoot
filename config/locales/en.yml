@@ -586,6 +586,13 @@ en:
 
       Transcript:
       %{format_messages}
+  deals:
+    history:
+      stage_change: 'Moved to %{stage}'
+      stage_change_from_to: 'Moved from %{from} to %{to}'
+      status_won: 'Deal won'
+      status_lost: 'Deal lost'
+      status_open: 'Deal reopened'
   agent_capacity_policy:
     inbox_already_assigned: 'Inbox has already been assigned to this policy'
   portals:

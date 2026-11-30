@@ -40,6 +40,12 @@ const store = useStore();
 
 const deal = computed(() => store.getters['kanban/getDealById'](props.dealId));
 const agents = useMapGetter('agents/getAgents');
+const pipelineName = computed(
+  () =>
+    store.getters['kanban/getPipelineById'](props.pipelineId)?.name || ''
+);
+const stageOptionLabel = stage =>
+  pipelineName.value ? `${pipelineName.value} – ${stage.name}` : stage.name;
 const events = computed(() =>
   store.getters['kanban/getDealEvents'](props.dealId)
 );
@@ -449,7 +455,7 @@ const deleteTask = async event => {
           <label
             class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
           >
-            {{ t('KANBAN.STAGES') }}
+            {{ t('KANBAN.STAGE') }}
             <select
               v-model="form.stage_id"
               class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
@@ -459,7 +465,7 @@ const deleteTask = async event => {
                 :key="stage.id"
                 :value="stage.id"
               >
-                {{ stage.name }}
+                {{ stageOptionLabel(stage) }}
               </option>
             </select>
           </label>
@@ -801,10 +807,10 @@ const deleteTask = async event => {
             <li
               v-for="event in historyEvents"
               :key="event.id"
-              class="rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
+              class="rounded-lg bg-slate-100 px-3 py-2 text-sm"
             >
-              <p class="text-slate-800 dark:text-slate-100">{{ event.title }}</p>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p class="text-slate-800">{{ event.title }}</p>
+              <p class="mt-1 text-xs text-slate-500">
                 {{ formatDateTime(event.created_at) }}
               </p>
             </li>

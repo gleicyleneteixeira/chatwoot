@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
@@ -14,6 +14,12 @@ const props = defineProps({
   stages: {
     type: Array,
     default: () => [],
+  },
+  // Seção para abrir rolada (ex.: 'custom-fields' quando vem do botão
+  // "Campos personalizados" da página do Kanban).
+  initialSection: {
+    type: String,
+    default: 'general',
   },
 });
 
@@ -51,6 +57,7 @@ const fieldForm = ref({
   optionsText: '',
 });
 const isSavingField = ref(false);
+const customFieldsSectionRef = ref(null);
 
 const fieldTypeOptions = [
   { value: 'text', label: t('KANBAN.CUSTOM_FIELD_TYPE_TEXT') },
@@ -87,11 +94,21 @@ const initCardDisplay = () => {
   });
 };
 
+// O campo sempre aparece no negócio enquanto existir; no card, só quando
+// a exibição dele não foi desmarcada (o rascunho do checkbox abaixo).
+const isFieldVisibleOnCard = definition =>
+  cardDisplay.value[`custom_field_${definition.id}`] !== false;
+
 watch(displayOptions, initCardDisplay);
 
 onMounted(() => {
   dialogRef.value?.open?.();
   initCardDisplay();
+  if (props.initialSection === 'custom-fields') {
+    nextTick(() =>
+      customFieldsSectionRef.value?.scrollIntoView({ block: 'start' })
+    );
+  }
 });
 
 const askConfirm = ({ title, description, action }) => {
@@ -329,7 +346,10 @@ const saveCardDisplay = async () => {
         </div>
       </section>
 
-      <section class="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+      <section
+        ref="customFieldsSectionRef"
+        class="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"
+      >
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.CUSTOM_FIELDS') }}
         </h3>
@@ -339,10 +359,21 @@ const saveCardDisplay = async () => {
             :key="definition.id"
             class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
           >
-            <span>
-              {{ definition.name }}
-              <span class="text-xs text-slate-500 dark:text-slate-400">
+            <span class="flex min-w-0 flex-wrap items-center gap-1">
+              <span class="truncate">{{ definition.name }}</span>
+              <span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
                 · {{ fieldTypeLabel(definition.field_type) }}
+              </span>
+              <span
+                class="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium uppercase text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"
+              >
+                {{ t('KANBAN.CUSTOM_FIELD_SHOW_IN_DEAL') }}
+              </span>
+              <span
+                v-if="isFieldVisibleOnCard(definition)"
+                class="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium uppercase text-green-800 dark:bg-green-900/60 dark:text-green-200"
+              >
+                {{ t('KANBAN.CUSTOM_FIELD_SHOW_IN_CARD') }}
               </span>
             </span>
             <span class="flex shrink-0 gap-2">

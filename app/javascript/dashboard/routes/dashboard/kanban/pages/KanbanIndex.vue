@@ -77,6 +77,7 @@ const drawerDealId = ref(null);
 const drawerInitialSection = ref(null);
 const showPipelineModal = ref(false);
 const showSettingsModal = ref(false);
+const settingsInitialSection = ref('general');
 const showStageAutomationModal = ref(false);
 const automationStage = ref(null);
 const prefilledContactId = ref(null);
@@ -111,6 +112,11 @@ const openNewDeal = () => {
   prefilledContactId.value = null;
   prefilledConversationId.value = null;
   showDealModal.value = true;
+};
+
+const openPipelineSettings = section => {
+  settingsInitialSection.value = section;
+  showSettingsModal.value = true;
 };
 
 // Clicar no card abre a gaveta lateral; o modal só cria negócio novo.
@@ -369,8 +375,16 @@ const onDealsImported = async () => {
           v-if="isAdministrator && selectedPipelineId"
           type="button"
           class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          @click="openPipelineSettings('custom-fields')"
+        >
+          {{ t('KANBAN.CUSTOM_FIELDS') }}
+        </button>
+        <button
+          v-if="isAdministrator && selectedPipelineId"
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           :title="t('KANBAN.PIPELINE_SETTINGS')"
-          @click="showSettingsModal = true"
+          @click="openPipelineSettings('general')"
         >
           <span class="i-lucide-settings text-base" />
         </button>
@@ -484,6 +498,7 @@ const onDealsImported = async () => {
       v-if="showSettingsModal && selectedPipeline"
       :pipeline="selectedPipeline"
       :stages="stages"
+      :initial-section="settingsInitialSection"
       @close="showSettingsModal = false"
       @deleted="onPipelineDeleted"
     />
