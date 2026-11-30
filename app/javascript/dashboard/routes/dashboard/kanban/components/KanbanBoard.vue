@@ -37,11 +37,31 @@ const editingStageId = ref(null);
 const editingStageName = ref('');
 
 const syncLocalDeals = () => {
-  const next = {};
   props.stages.forEach(stage => {
-    next[stage.id] = [...props.dealsByStage(stage.id)];
+    const next = props.dealsByStage(stage.id);
+    const current = localDeals.value[stage.id];
+    if (!current) {
+      localDeals.value[stage.id] = [...next];
+      return;
+    }
+    // Atualiza a lista no lugar, sem trocar o array: trocar o array durante
+    // um arraste derruba o estado interno do Sortable e quebra o drop.
+    const sameOrder =
+      current.length === next.length &&
+      current.every((deal, index) => deal.id === next[index].id);
+    if (sameOrder) {
+      next.forEach((deal, index) => {
+        if (current[index] !== deal) current[index] = deal;
+      });
+      return;
+    }
+    current.splice(0, current.length, ...next);
   });
-  localDeals.value = next;
+  Object.keys(localDeals.value).forEach(stageId => {
+    if (!props.stages.some(stage => stage.id === Number(stageId))) {
+      delete localDeals.value[stageId];
+    }
+  });
 };
 
 watch(
@@ -67,8 +87,13 @@ const positionForMove = (stageId, movedDealId) => {
   return 1;
 };
 
-const onDragEnd = (stageId, event) => {
-  const movedDealId = Number(event.item?.dataset?.dealId);
+const onListChange = (stageId, event) => {
+  // O evento `end` do Sortable dispara na lista de origem, então ele sempre
+  // mandava a coluna de onde o card saiu (e a posição 1). O `change` dispara
+  // na lista de destino (added) ou na mesma lista (moved), com a etapa certa.
+  const change = event.added || event.moved;
+  if (!change) return;
+  const movedDealId = change.element?.id;
   if (!movedDealId) return;
   emit('move-deal', {
     id: movedDealId,
@@ -156,7 +181,7 @@ const confirmRenameStage = stage => {
         item-key="id"
         tag="div"
         class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto"
-        @end="onDragEnd(stage.id, $event)"
+        @change="onListChange(stage.id, $event)"
       >
         <template #item="{ element }">
           <div :data-deal-id="element.id" @click="$emit('select-deal', element)">
