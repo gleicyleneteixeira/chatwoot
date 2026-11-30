@@ -41,7 +41,9 @@ class CreateKanban < ActiveRecord::Migration[7.1]
     end
     add_index :deals, %i[stage_id position]
     add_index :deals, %i[account_id status]
-    add_index :deals, %i[conversation_id]
+    # Não adicionar índice simples em conversation_id: t.references :conversation
+    # acima já cria index_deals_on_conversation_id, e um add_index duplicado
+    # derruba o migrate com PG::DuplicateTable e o app fica reiniciando.
 
     create_table :events do |t|
       t.references :account, null: false, foreign_key: true
