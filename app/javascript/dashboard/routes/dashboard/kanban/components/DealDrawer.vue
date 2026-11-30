@@ -1,0 +1,827 @@
+<script setup>
+import { ref, computed, onMounted, watch, nextTick } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useStore } from 'vuex';
+import { useAlert } from 'dashboard/composables';
+import { useMapGetter } from 'dashboard/composables/store';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import Input from 'dashboard/components-next/input/Input.vue';
+import DealCustomFieldInputs from './DealCustomFieldInputs.vue';
+
+const props = defineProps({
+  dealId: {
+    type: [Number, String],
+    required: true,
+  },
+  stages: {
+    type: Array,
+    default: () => [],
+  },
+  pipelineId: {
+    type: [Number, String],
+    default: null,
+  },
+  customFieldDefinitions: {
+    type: Array,
+    default: () => [],
+  },
+  // Seção para abrir rolada e destacada (ex.: 'tasks' ao clicar no
+  // relógio da tarefa no card). Sem valor, abre no topo.
+  initialSection: {
+    type: String,
+    default: null,
+  },
+});
+
+const emit = defineEmits(['close', 'saved']);
+
+const { t } = useI18n();
+const store = useStore();
+
+const deal = computed(() => store.getters['kanban/getDealById'](props.dealId));
+const agents = useMapGetter('agents/getAgents');
+const events = computed(() =>
+  store.getters['kanban/getDealEvents'](props.dealId)
+);
+const notes = computed(() =>
+  store.getters['kanban/getDealNotes'](props.dealId)
+);
+
+const form = ref({
+  name: '',
+  stage_id: null,
+  priority_level: 'none',
+  status: 'open',
+  amount: '',
+  lost_reason: '',
+  assignee_id: null,
+  custom_attributes: {},
+});
+const isSaving = ref(false);
+
+const newNoteBody = ref('');
+const editingNoteId = ref(null);
+const editingNoteBody = ref('');
+const noteToDelete = ref(null);
+const confirmDialogRef = ref(null);
+
+const newTask = ref({
+  title: '',
+  scheduled_at: '',
+  schedule_type: 'reminder',
+  message_content: '',
+});
+const editingTaskId = ref(null);
+const tasksSectionRef = ref(null);
+const highlightTasks = ref(false);
+
+const resetTaskForm = () => {
+  newTask.value = {
+    title: '',
+    scheduled_at: '',
+    schedule_type: 'reminder',
+    message_content: '',
+  };
+  editingTaskId.value = null;
+};
+
+// O input datetime-local espera "AAAA-MM-DDTHH:mm" no horário local;
+// a API devolve ISO em UTC.
+const toDatetimeLocal = value => {
+  if (!value) return '';
+  const date = new Date(value);
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+const scrollToTasks = () => {
+  if (props.initialSection !== 'tasks') return;
+  highlightTasks.value = true;
+  nextTick(() =>
+    tasksSectionRef.value?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  );
+};
+
+// Movimentações de etapa/status e notificações enviadas (a frente 3 cria
+// os eventos de notificação; aqui só listamos os que já existem).
+const HISTORY_KINDS = [
+  'deal_stage_change',
+  'deal_opened',
+  'deal_won',
+  'deal_lost',
+  'deal_reopened',
+];
+const historyEvents = computed(() =>
+  events.value
+    .filter(
+      event =>
+        HISTORY_KINDS.includes(event.kind) ||
+        event.kind?.startsWith('notification')
+    )
+    .slice()
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+);
+
+const tasks = computed(() =>
+  events.value.filter(event => event.kind === 'activity')
+);
+const pendingTasks = computed(() =>
+  tasks.value
+    .filter(event => !event.done)
+    .slice()
+    .sort((a, b) => {
+      if (!a.scheduled_at) return 1;
+      if (!b.scheduled_at) return -1;
+      return new Date(a.scheduled_at) - new Date(b.scheduled_at);
+    })
+);
+const doneTasks = computed(() =>
+  tasks.value
+    .filter(event => event.done)
+    .slice()
+    .sort((a, b) => new Date(b.done_at) - new Date(a.done_at))
+);
+
+const priorityOptions = [
+  { value: 'none', label: t('KANBAN.PRIORITY_NONE') },
+  { value: 'low', label: t('KANBAN.PRIORITY_LOW') },
+  { value: 'medium', label: t('KANBAN.PRIORITY_MEDIUM') },
+  { value: 'high', label: t('KANBAN.PRIORITY_HIGH') },
+];
+
+const statusOptions = [
+  { value: 'open', label: t('KANBAN.STATUS_OPEN') },
+  { value: 'won', label: t('KANBAN.STATUS_WON') },
+  { value: 'lost', label: t('KANBAN.STATUS_LOST') },
+];
+
+const statusBadgeClass = computed(() => {
+  if (deal.value.status === 'won') return 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200';
+  if (deal.value.status === 'lost') return 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200';
+  return 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+});
+
+const statusLabel = computed(() => {
+  if (deal.value.status === 'won') return t('KANBAN.STATUS_WON');
+  if (deal.value.status === 'lost') return t('KANBAN.STATUS_LOST');
+  return t('KANBAN.STATUS_OPEN');
+});
+
+const formatDateTime = value => new Date(value).toLocaleString('pt-BR');
+
+const initForm = currentDeal => {
+  form.value = {
+    name: currentDeal?.name || '',
+    stage_id: currentDeal?.stage_id || props.stages[0]?.id || null,
+    priority_level: currentDeal?.priority_level || 'none',
+    status: currentDeal?.status || 'open',
+    amount: currentDeal ? (currentDeal.amount_in_cents || 0) / 100 : '',
+    lost_reason: currentDeal?.lost_reason || '',
+    assignee_id: currentDeal?.assignee_id || null,
+    custom_attributes: { ...(currentDeal?.custom_attributes || {}) },
+  };
+};
+
+const loadDealData = () => {
+  store.dispatch('kanban/getDealEvents', props.dealId);
+  store.dispatch('kanban/getDealNotes', props.dealId);
+  if (!agents.value?.length) {
+    store.dispatch('agents/get');
+  }
+};
+
+onMounted(() => {
+  initForm(deal.value);
+  loadDealData();
+  scrollToTasks();
+});
+
+watch(
+  () => props.dealId,
+  () => {
+    initForm(deal.value);
+    loadDealData();
+    scrollToTasks();
+  }
+);
+
+// Se o negócio sumir do quadro (excluído em outro lugar), fecha a gaveta.
+watch(
+  () => deal.value?.id,
+  id => {
+    if (!id) emit('close');
+  }
+);
+
+const onCustomFieldChange = ({ id, value }) => {
+  form.value.custom_attributes[id] = value;
+};
+
+const buildPayload = () => {
+  const payload = {
+    name: form.value.name.trim(),
+    stage_id: form.value.stage_id,
+    priority_level: form.value.priority_level,
+    amount_in_cents: Math.round(Number(form.value.amount || 0) * 100),
+    status: form.value.status,
+    lost_reason: form.value.lost_reason,
+    assignee_id: form.value.assignee_id || null,
+  };
+  // Só envia os valores dos campos que ainda existem no funil; campo
+  // limpo some do negócio (a chave não vai no payload).
+  const customAttributes = {};
+  props.customFieldDefinitions.forEach(definition => {
+    const value = form.value.custom_attributes[definition.id];
+    if (value !== '' && value !== null && value !== undefined) {
+      customAttributes[definition.id] = value;
+    }
+  });
+  payload.custom_attributes = customAttributes;
+  return payload;
+};
+
+const save = async () => {
+  if (!form.value.name.trim()) {
+    useAlert(t('KANBAN.API.ERROR'));
+    return;
+  }
+  isSaving.value = true;
+  try {
+    await store.dispatch('kanban/updateDeal', {
+      id: props.dealId,
+      ...buildPayload(),
+    });
+    useAlert(t('KANBAN.API.UPDATE_SUCCESS'));
+    initForm(deal.value);
+    emit('saved');
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    isSaving.value = false;
+  }
+};
+
+const addNote = async () => {
+  if (!newNoteBody.value.trim()) return;
+  try {
+    await store.dispatch('kanban/createDealNote', {
+      dealId: props.dealId,
+      body: newNoteBody.value.trim(),
+    });
+    newNoteBody.value = '';
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const startEditNote = note => {
+  editingNoteId.value = note.id;
+  editingNoteBody.value = note.body;
+};
+
+const saveEditNote = async note => {
+  if (!editingNoteBody.value.trim()) return;
+  try {
+    await store.dispatch('kanban/updateDealNote', {
+      dealId: props.dealId,
+      id: note.id,
+      body: editingNoteBody.value.trim(),
+    });
+    editingNoteId.value = null;
+    editingNoteBody.value = '';
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const onRequestDeleteNote = note => {
+  noteToDelete.value = note;
+  confirmDialogRef.value?.open?.();
+};
+
+const onConfirmDeleteNote = async () => {
+  const note = noteToDelete.value;
+  noteToDelete.value = null;
+  if (!note) return;
+  try {
+    await store.dispatch('kanban/deleteDealNote', {
+      dealId: props.dealId,
+      id: note.id,
+    });
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const saveTask = async () => {
+  if (!newTask.value.title.trim()) return;
+  // Envio de mensagem precisa da mensagem escrita e de data/hora: sem
+  // horário o job não saberia quando enviar.
+  if (newTask.value.schedule_type === 'message') {
+    if (!newTask.value.message_content.trim()) {
+      useAlert(t('KANBAN.TASK_MESSAGE_REQUIRED'));
+      return;
+    }
+    if (!newTask.value.scheduled_at) {
+      useAlert(t('KANBAN.TASK_SCHEDULED_AT_REQUIRED'));
+      return;
+    }
+  }
+  const payload = {
+    kind: 'activity',
+    title: newTask.value.title.trim(),
+    scheduled_at: newTask.value.scheduled_at || null,
+    schedule_type: newTask.value.schedule_type,
+    message_content:
+      newTask.value.schedule_type === 'message'
+        ? newTask.value.message_content.trim()
+        : null,
+  };
+  try {
+    if (editingTaskId.value) {
+      await store.dispatch('kanban/updateDealEvent', {
+        dealId: props.dealId,
+        id: editingTaskId.value,
+        ...payload,
+      });
+    } else {
+      await store.dispatch('kanban/createDealEvent', {
+        dealId: props.dealId,
+        ...payload,
+      });
+    }
+    resetTaskForm();
+    store.dispatch('kanban/refreshDeal', props.dealId);
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const startEditTask = event => {
+  editingTaskId.value = event.id;
+  newTask.value = {
+    title: event.title,
+    scheduled_at: toDatetimeLocal(event.scheduled_at),
+    schedule_type: event.schedule_type || 'reminder',
+    message_content: event.message_content || '',
+  };
+};
+
+const cancelEditTask = () => {
+  resetTaskForm();
+};
+
+const toggleTaskDone = async event => {
+  try {
+    await store.dispatch('kanban/updateDealEvent', {
+      dealId: props.dealId,
+      id: event.id,
+      done: !event.done,
+    });
+    store.dispatch('kanban/refreshDeal', props.dealId);
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const deleteTask = async event => {
+  try {
+    await store.dispatch('kanban/deleteDealEvent', {
+      dealId: props.dealId,
+      id: event.id,
+    });
+    store.dispatch('kanban/refreshDeal', props.dealId);
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+</script>
+
+<template>
+  <div
+    class="fixed inset-0 z-40 bg-black/30"
+    @click="$emit('close')"
+  />
+  <div
+    class="fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-white shadow-xl sm:max-w-lg dark:bg-slate-900"
+    role="dialog"
+    :aria-label="deal.name"
+  >
+    <div
+      class="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700"
+    >
+      <div class="min-w-0">
+        <h2 class="truncate text-lg font-semibold text-slate-900 dark:text-slate-100">
+          {{ deal.name }}
+        </h2>
+        <p class="truncate text-sm text-slate-500 dark:text-slate-400">
+          {{ deal.contact?.name || '' }}
+          <span
+            class="ml-1 rounded-full px-2 py-0.5 text-xs font-medium"
+            :class="statusBadgeClass"
+          >
+            {{ statusLabel }}
+          </span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="shrink-0 rounded-lg px-2 py-1 text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+        :aria-label="t('KANBAN.CLOSE')"
+        @click="$emit('close')"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-4 py-4">
+      <div class="flex flex-col gap-4">
+        <Input
+          v-model="form.name"
+          :label="t('KANBAN.DEAL_NAME')"
+        />
+        <div class="grid grid-cols-2 gap-4">
+          <label
+            class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+          >
+            {{ t('KANBAN.STAGES') }}
+            <select
+              v-model="form.stage_id"
+              class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option
+                v-for="stage in stages"
+                :key="stage.id"
+                :value="stage.id"
+              >
+                {{ stage.name }}
+              </option>
+            </select>
+          </label>
+          <label
+            class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+          >
+            {{ t('KANBAN.PRIORITY') }}
+            <select
+              v-model="form.priority_level"
+              class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option
+                v-for="option in priorityOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <Input
+            v-model="form.amount"
+            type="number"
+            :label="t('KANBAN.AMOUNT')"
+            min="0"
+          />
+          <label
+            class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+          >
+            {{ t('KANBAN.ASSIGNEE') }}
+            <select
+              v-model="form.assignee_id"
+              class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option :value="null">{{ t('KANBAN.ASSIGNEE_NONE') }}</option>
+              <option
+                v-for="agent in agents"
+                :key="agent.id"
+                :value="agent.id"
+              >
+                {{ agent.name }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <div
+          v-if="customFieldDefinitions.length > 0"
+          class="flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-700"
+        >
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {{ t('KANBAN.CUSTOM_FIELDS') }}
+          </h3>
+          <DealCustomFieldInputs
+            :definitions="customFieldDefinitions"
+            :values="form.custom_attributes"
+            @change="onCustomFieldChange"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <label
+            class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+          >
+            {{ t('KANBAN.STATUS') }}
+            <select
+              v-model="form.status"
+              class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option
+                v-for="option in statusOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+          <Input
+            v-if="form.status === 'lost'"
+            v-model="form.lost_reason"
+            :label="t('KANBAN.LOST_REASON')"
+            :placeholder="t('KANBAN.LOST_REASON_PLACEHOLDER')"
+          />
+        </div>
+        <div>
+          <button
+            type="button"
+            :disabled="isSaving"
+            class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+            @click="save"
+          >
+            {{ t('KANBAN.SAVE') }}
+          </button>
+        </div>
+
+        <div
+          v-if="deal.conversation?.display_id"
+          class="border-t border-slate-200 pt-4 dark:border-slate-700"
+        >
+          <router-link
+            :to="{
+              name: 'inbox_conversation',
+              params: { conversation_id: deal.conversation.display_id },
+            }"
+            class="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <span class="i-lucide-message-circle text-base" />
+            {{ t('KANBAN.OPEN_CONVERSATION') }}
+          </router-link>
+        </div>
+
+        <div class="border-t border-slate-200 pt-4 dark:border-slate-700">
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {{ t('KANBAN.NOTES') }}
+          </h3>
+          <div class="mt-2 flex flex-col gap-2">
+            <textarea
+              v-model="newNoteBody"
+              rows="2"
+              class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              :placeholder="t('KANBAN.NOTE_PLACEHOLDER')"
+            />
+            <div>
+              <button
+                type="button"
+                class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600"
+                @click="addNote"
+              >
+                {{ t('KANBAN.ADD_NOTE') }}
+              </button>
+            </div>
+          </div>
+          <ul v-if="notes.length > 0" class="mt-3 flex flex-col gap-2">
+            <li
+              v-for="note in notes"
+              :key="note.id"
+              class="rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
+            >
+              <div
+                v-if="editingNoteId === note.id"
+                class="flex flex-col gap-2"
+              >
+                <textarea
+                  v-model="editingNoteBody"
+                  rows="2"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                />
+                <div class="flex gap-2">
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-green-600 hover:underline"
+                    @click="saveEditNote(note)"
+                  >
+                    {{ t('KANBAN.SAVE') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-slate-500 hover:underline dark:text-slate-400"
+                    @click="editingNoteId = null"
+                  >
+                    {{ t('KANBAN.CANCEL') }}
+                  </button>
+                </div>
+              </div>
+              <template v-else>
+                <p class="whitespace-pre-wrap text-slate-800 dark:text-slate-100">
+                  {{ note.body }}
+                </p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {{ note.user?.name || '' }} ·
+                  {{ formatDateTime(note.created_at) }}
+                  <span v-if="note.updated_at !== note.created_at">
+                    · {{ t('KANBAN.EDITED') }}
+                  </span>
+                </p>
+                <div class="mt-1 flex gap-3">
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-slate-600 hover:underline dark:text-slate-300"
+                    @click="startEditNote(note)"
+                  >
+                    {{ t('KANBAN.EDIT') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-red-600 hover:underline"
+                    @click="onRequestDeleteNote(note)"
+                  >
+                    {{ t('KANBAN.DELETE') }}
+                  </button>
+                </div>
+              </template>
+            </li>
+          </ul>
+          <p v-else class="mt-3 text-sm text-slate-400 dark:text-slate-500">
+            {{ t('KANBAN.NO_NOTES') }}
+          </p>
+        </div>
+
+        <div ref="tasksSectionRef" class="border-t border-slate-200 pt-4 dark:border-slate-700">
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {{ t('KANBAN.TASKS') }}
+          </h3>
+          <div class="mt-2 flex flex-col gap-2">
+            <div class="flex gap-2">
+              <Input
+                v-model="newTask.title"
+                class="flex-1"
+                :placeholder="t('KANBAN.TASK_TITLE_PLACEHOLDER')"
+                @keyup.enter="saveTask"
+              />
+              <input
+                v-model="newTask.scheduled_at"
+                type="datetime-local"
+                class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div class="flex items-center gap-2">
+              <label
+                class="flex items-center gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+              >
+                {{ t('KANBAN.TASK_TYPE') }}
+                <select
+                  v-model="newTask.schedule_type"
+                  class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  <option value="reminder">
+                    {{ t('KANBAN.TASK_TYPE_REMINDER') }}
+                  </option>
+                  <option value="message">
+                    {{ t('KANBAN.TASK_TYPE_MESSAGE') }}
+                  </option>
+                </select>
+              </label>
+              <button
+                v-if="editingTaskId"
+                type="button"
+                class="text-xs font-medium text-slate-500 hover:underline dark:text-slate-400"
+                @click="cancelEditTask"
+              >
+                {{ t('KANBAN.CANCEL') }}
+              </button>
+            </div>
+            <div v-if="newTask.schedule_type === 'message'">
+              <textarea
+                v-model="newTask.message_content"
+                rows="2"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                :placeholder="t('KANBAN.TASK_MESSAGE_PLACEHOLDER')"
+              />
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {{ t('KANBAN.TASK_MESSAGE_HELP') }}
+              </p>
+            </div>
+            <div>
+              <button
+                type="button"
+                class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600"
+                @click="saveTask"
+              >
+                {{ editingTaskId ? t('KANBAN.SAVE') : t('KANBAN.NEW_TASK') }}
+              </button>
+            </div>
+          </div>
+          <ul
+            v-if="pendingTasks.length > 0 || doneTasks.length > 0"
+            class="mt-3 flex flex-col gap-2"
+          >
+            <li
+              v-for="event in [...pendingTasks, ...doneTasks]"
+              :key="event.id"
+              class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm"
+              :class="
+                highlightTasks && !event.done
+                  ? 'bg-amber-50 ring-1 ring-amber-400 dark:bg-amber-900/40 dark:ring-amber-600'
+                  : 'bg-slate-50 dark:bg-slate-800'
+              "
+            >
+              <span :class="event.done ? 'text-slate-400 line-through dark:text-slate-500' : ''">
+                {{ event.title }}
+                <span
+                  v-if="event.schedule_type === 'message'"
+                  class="ml-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"
+                >
+                  {{ t('KANBAN.TASK_TYPE_MESSAGE') }}
+                </span>
+                <span
+                  v-if="event.scheduled_at"
+                  class="text-xs text-slate-500 dark:text-slate-400"
+                >
+                  · {{ formatDateTime(event.scheduled_at) }}
+                </span>
+                <span
+                  v-if="event.message_content"
+                  class="block truncate text-xs text-slate-500 dark:text-slate-400"
+                >
+                  {{ event.message_content }}
+                </span>
+              </span>
+              <span class="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  class="text-xs font-medium text-slate-600 hover:underline dark:text-slate-300"
+                  @click="startEditTask(event)"
+                >
+                  {{ t('KANBAN.EDIT') }}
+                </button>
+                <button
+                  type="button"
+                  class="text-xs font-medium text-green-600 hover:underline"
+                  @click="toggleTaskDone(event)"
+                >
+                  {{ event.done ? t('KANBAN.DONE') : t('KANBAN.MARK_AS_DONE') }}
+                </button>
+                <button
+                  type="button"
+                  class="text-xs font-medium text-red-600 hover:underline"
+                  @click="deleteTask(event)"
+                >
+                  {{ t('KANBAN.DELETE') }}
+                </button>
+              </span>
+            </li>
+          </ul>
+          <p v-else class="mt-3 text-sm text-slate-400 dark:text-slate-500">
+            {{ t('KANBAN.NO_TASK') }}
+          </p>
+        </div>
+
+        <div class="border-t border-slate-200 pt-4 dark:border-slate-700">
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {{ t('KANBAN.HISTORY') }}
+          </h3>
+          <ul
+            v-if="historyEvents.length > 0"
+            class="mt-3 flex flex-col gap-2"
+          >
+            <li
+              v-for="event in historyEvents"
+              :key="event.id"
+              class="rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
+            >
+              <p class="text-slate-800 dark:text-slate-100">{{ event.title }}</p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {{ formatDateTime(event.created_at) }}
+              </p>
+            </li>
+          </ul>
+          <p v-else class="mt-3 text-sm text-slate-400 dark:text-slate-500">
+            {{ t('KANBAN.NO_HISTORY') }}
+          </p>
+        </div>
+      </div>
+    </div>
+    <Dialog
+      ref="confirmDialogRef"
+      type="alert"
+      :title="t('KANBAN.DELETE_NOTE')"
+      :description="t('KANBAN.DELETE_NOTE_CONFIRM')"
+      :confirm-button-label="t('KANBAN.DELETE')"
+      @confirm="onConfirmDeleteNote"
+    />
+  </div>
+</template>

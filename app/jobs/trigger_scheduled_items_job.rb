@@ -14,6 +14,9 @@ class TriggerScheduledItemsJob < ApplicationJob
     # Job to reopen snoozed notifications
     Notification::ReopenSnoozedNotificationsJob.perform_later
 
+    # Job to send deal task messages whose scheduled time has arrived
+    Kanban::DealTaskMessageJob.perform_later
+
     # Job to auto-resolve conversations
     Account::ConversationsResolutionSchedulerJob.perform_later
 

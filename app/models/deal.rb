@@ -37,6 +37,7 @@ class Deal < ApplicationRecord
   belongs_to :creator, class_name: 'User', optional: true
   belongs_to :assignee, class_name: 'User', optional: true
   has_many :events, dependent: :destroy
+  has_many :deal_notes, dependent: :destroy
 
   enum status: { open: 0, won: 1, lost: 2 }
   enum priority_level: { none: 0, low: 1, medium: 2, high: 3 }, _prefix: true
@@ -52,6 +53,7 @@ class Deal < ApplicationRecord
   before_validation :assign_position, on: :create
   before_save :track_status_change
   after_update_commit :record_history_event, if: :saved_change_to_stage_id_or_status?
+  after_update_commit :trigger_stage_automation, if: :saved_change_to_stage_id?
 
   scope :ordered, -> { order(:position) }
 
@@ -112,6 +114,12 @@ class Deal < ApplicationRecord
 
   def saved_change_to_stage_id_or_status?
     saved_change_to_stage_id? || saved_change_to_status?
+  end
+
+  # A automação nunca pode quebrar a movimentação: o sender engole os erros
+  # e retorna false, então aqui só disparamos.
+  def trigger_stage_automation
+    Kanban::StageAutomationSender.new(self).send_move_message
   end
 
   def record_history_event

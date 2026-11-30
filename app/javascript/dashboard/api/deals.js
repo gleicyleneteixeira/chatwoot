@@ -14,6 +14,24 @@ class DealsAPI extends ApiClient {
     return axios.get(`${this.url}?contact_id=${contactId}`);
   }
 
+  exportCsv(pipelineId, status) {
+    return axios.get(`${this.url}/export.csv`, {
+      params: { pipeline_id: pipelineId, status },
+      responseType: 'blob',
+    });
+  }
+
+  importTemplate(pipelineId) {
+    return axios.get(`${this.url}/import_template.csv`, {
+      params: { pipeline_id: pipelineId },
+      responseType: 'blob',
+    });
+  }
+
+  importCsv(formData) {
+    return axios.post(`${this.url}/import`, formData);
+  }
+
   markAsWon(id) {
     return axios.post(`${this.url}/${id}/mark_as_won`);
   }

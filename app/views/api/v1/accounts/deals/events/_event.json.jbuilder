@@ -9,6 +9,8 @@ json.overdue event.overdue?
 json.due_today event.due_today?
 json.auto_done event.auto_done
 json.status event.status
+json.schedule_type event.schedule_type
+json.message_content event.message_content
 json.deal_id event.deal_id
 json.contact_id event.contact_id
 json.created_at event.created_at

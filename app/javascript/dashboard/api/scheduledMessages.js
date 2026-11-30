@@ -13,6 +13,10 @@ class ScheduledMessagesApi extends ApiClient {
   getForRange(params) {
     return axios.get(this.url, { params });
   }
+
+  cancel(id) {
+    return axios.delete(`${this.url}/${id}`);
+  }
 }
 
 export default new ScheduledMessagesApi();

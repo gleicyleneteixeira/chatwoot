@@ -23,6 +23,18 @@ class DealPolicy < ApplicationPolicy
     @account_user.administrator? || @account_user.agent?
   end
 
+  def export?
+    @account_user.administrator? || @account_user.agent?
+  end
+
+  def import_template?
+    @account_user.administrator? || @account_user.agent?
+  end
+
+  def import?
+    @account_user.administrator? || @account_user.agent?
+  end
+
   def destroy?
     @account_user.administrator? || @account_user.agent?
   end

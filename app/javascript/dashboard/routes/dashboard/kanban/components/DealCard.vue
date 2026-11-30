@@ -7,14 +7,57 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  cardDisplay: {
+    type: Object,
+    default: () => ({}),
+  },
+  customFieldDefinitions: {
+    type: Array,
+    default: () => [],
+  },
 });
+
+const emit = defineEmits(['open-tasks']);
 
 const { t } = useI18n();
 
+// Tudo é visível por padrão; a configuração do funil só desliga o que o
+// usuário desmarcou (a chave ausente ou true mostra, false esconde).
+const isVisible = key => props.cardDisplay[key] !== false;
+
+const formatCustomFieldValue = definition => {
+  const value = props.deal.custom_attributes?.[String(definition.id)];
+  if (value === '' || value === null || value === undefined) return null;
+  if (definition.field_type === 'currency') {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(Number(value) || 0);
+  }
+  if (definition.field_type === 'date') {
+    return new Date(`${value}T00:00:00`).toLocaleDateString('pt-BR');
+  }
+  return String(value);
+};
+
+const visibleCustomFields = computed(() =>
+  props.customFieldDefinitions
+    .map(definition => ({
+      id: definition.id,
+      label: definition.name,
+      value: formatCustomFieldValue(definition),
+    }))
+    .filter(
+      field =>
+        field.value !== null &&
+        isVisible(`custom_field_${field.id}`)
+    )
+);
+
 const statusBadgeClass = computed(() => {
-  if (props.deal.status === 'won') return 'bg-green-100 text-green-800';
-  if (props.deal.status === 'lost') return 'bg-red-100 text-red-800';
-  return 'bg-slate-100 text-slate-700';
+  if (props.deal.status === 'won') return 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200';
+  if (props.deal.status === 'lost') return 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200';
+  return 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
 });
 
 const statusLabel = computed(() => {
@@ -46,30 +89,68 @@ const formattedAmount = computed(() => {
   }).format(amount);
 });
 
-const nextTaskClass = computed(() => {
+// O estado do prazo é calculado aqui, no horário local do navegador, a
+// partir de scheduled_at: os flags overdue/due_today que vêm do backend
+// são calculados no fuso do servidor (UTC), e a "hoje" da usuária
+// (America/Sao_Paulo) diverge dele por algumas horas todo dia. O
+// vencimento é por data e hora, não só por dia:
+// - verde: dia futuro; amarelo: vence hoje e ainda não passou da hora;
+// - vermelho: data e hora já passaram.
+const taskDueState = computed(() => {
   const nextEvent = props.deal.next_event;
-  if (!nextEvent) return '';
-  if (nextEvent.done) return 'bg-green-100 text-green-800';
-  if (nextEvent.overdue) return 'bg-red-100 text-red-800';
-  if (nextEvent.due_today) return 'bg-amber-100 text-amber-800';
-  return 'bg-blue-100 text-blue-800';
+  if (!nextEvent?.scheduled_at || nextEvent.done) return 'none';
+  const due = new Date(nextEvent.scheduled_at);
+  const now = new Date();
+  if (now > due) return 'overdue';
+  const sameDay =
+    due.getFullYear() === now.getFullYear() &&
+    due.getMonth() === now.getMonth() &&
+    due.getDate() === now.getDate();
+  return sameDay ? 'due_today' : 'future';
 });
 
-const nextTaskLabel = computed(() => {
-  const nextEvent = props.deal.next_event;
-  if (!nextEvent) return t('KANBAN.NO_TASK');
-  if (nextEvent.overdue) return t('KANBAN.OVERDUE');
-  if (nextEvent.due_today) return t('KANBAN.DUE_TODAY');
-  return nextEvent.title;
+const taskDueClass = computed(() => {
+  if (taskDueState.value === 'overdue') return 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200';
+  if (taskDueState.value === 'due_today')
+    return 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
+  if (taskDueState.value === 'future') return 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200';
+  return 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400';
+});
+
+const dueDateTime = computed(() => {
+  const due = new Date(props.deal.next_event.scheduled_at);
+  return due.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+});
+
+const dueTime = computed(() => {
+  const due = new Date(props.deal.next_event.scheduled_at);
+  return due.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+});
+
+const taskDueText = computed(() => {
+  if (taskDueState.value === 'none') return t('KANBAN.NO_TASK');
+  if (taskDueState.value === 'overdue')
+    return `${t('KANBAN.OVERDUE')} · ${dueDateTime.value}`;
+  if (taskDueState.value === 'due_today')
+    return `${t('KANBAN.DUE_TODAY')} · ${dueTime.value}`;
+  return dueDateTime.value;
 });
 </script>
 
 <template>
   <div
-    class="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm hover:border-woot-500"
+    class="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm hover:border-woot-500 dark:border-slate-700 dark:bg-slate-800"
   >
     <div class="flex items-start justify-between gap-2">
-      <span class="text-sm font-medium text-slate-900">{{ deal.name }}</span>
+      <span class="text-sm font-medium text-slate-900 dark:text-slate-100">{{ deal.name }}</span>
       <span
         v-if="deal.status !== 'open'"
         class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
@@ -78,28 +159,58 @@ const nextTaskLabel = computed(() => {
         {{ statusLabel }}
       </span>
     </div>
-    <div class="mt-2 flex items-center justify-between gap-2">
-      <span class="flex items-center gap-1 text-xs text-slate-500">
+    <div
+      v-if="isVisible('priority') || (isVisible('amount') && deal.amount_in_cents > 0)"
+      class="mt-2 flex items-center justify-between gap-2"
+    >
+      <span
+        v-if="isVisible('priority')"
+        class="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
+      >
         <span class="i-lucide-flag" :class="priorityClass" />
         {{ priorityLabel }}
       </span>
       <span
-        v-if="deal.amount_in_cents > 0"
-        class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800"
+        v-if="isVisible('amount') && deal.amount_in_cents > 0"
+        class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/60 dark:text-green-200"
       >
         {{ formattedAmount }}
       </span>
     </div>
-    <div class="mt-2">
-      <span
-        class="inline-block rounded-full px-2 py-0.5 text-xs"
-        :class="nextTaskClass || 'bg-slate-100 text-slate-500'"
+    <div v-if="isVisible('next_task')" class="mt-2">
+      <button
+        type="button"
+        class="flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs hover:opacity-80"
+        :class="taskDueClass"
+        :title="
+          deal.next_event?.title || t('KANBAN.TASKS')
+        "
+        @click.stop="emit('open-tasks', deal)"
       >
-        {{ nextTaskLabel }}
+        <span class="i-lucide-clock shrink-0" />
+        <span class="shrink-0">{{ taskDueText }}</span>
+        <span v-if="deal.next_event?.title" class="min-w-0 truncate">
+          · {{ deal.next_event.title }}
+        </span>
+      </button>
+    </div>
+    <div
+      v-if="visibleCustomFields.length > 0"
+      class="mt-2 flex flex-col gap-1"
+    >
+      <span
+        v-for="field in visibleCustomFields"
+        :key="field.id"
+        class="truncate text-xs text-slate-500 dark:text-slate-400"
+      >
+        {{ field.label }}: {{ field.value }}
       </span>
     </div>
-    <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-      <span class="truncate text-xs font-medium text-slate-700">
+    <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-700">
+      <span
+        v-if="isVisible('contact')"
+        class="truncate text-xs font-medium text-slate-700 dark:text-slate-200"
+      >
         {{ deal.contact?.name || '' }}
       </span>
       <router-link
@@ -114,10 +225,16 @@ const nextTaskLabel = computed(() => {
       >
         <span class="i-lucide-message-circle text-base" />
       </router-link>
-      <span v-if="deal.assignee" class="shrink-0 text-xs text-slate-500">
+      <span
+        v-if="isVisible('assignee') && deal.assignee"
+        class="shrink-0 text-xs text-slate-500 dark:text-slate-400"
+      >
         {{ deal.assignee.name }}
       </span>
-      <span v-else-if="deal.creator" class="shrink-0 text-xs text-slate-500">
+      <span
+        v-else-if="isVisible('assignee') && deal.creator"
+        class="shrink-0 text-xs text-slate-500 dark:text-slate-400"
+      >
         {{ deal.creator.name }}
       </span>
     </div>

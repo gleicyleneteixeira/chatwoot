@@ -41,7 +41,8 @@ class Api::V1::Accounts::Deals::EventsController < Api::V1::Accounts::BaseContro
   def permitted_params
     params.require(:event).permit(
       :kind, :title, :content, :scheduled_at, :done_at,
-      :auto_done, :status, :contact_id, :done
+      :auto_done, :status, :contact_id, :done, :schedule_type,
+      :message_content
     )
   end
 end

@@ -13,17 +13,28 @@ const props = defineProps({
     type: Function,
     required: true,
   },
+  cardDisplay: {
+    type: Object,
+    default: () => ({}),
+  },
+  customFieldDefinitions: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const emit = defineEmits([
   'move-deal',
   'select-deal',
+  'open-tasks',
   'mark-as-won',
   'request-lost',
   'request-delete',
   'add-stage',
   'rename-stage',
   'delete-stage',
+  'open-stage-automation',
+  'toggle-stage-automation',
 ]);
 
 const { t } = useI18n();
@@ -140,7 +151,7 @@ const confirmRenameStage = stage => {
     <div
       v-for="stage in stages"
       :key="stage.id"
-      class="flex w-72 shrink-0 flex-col rounded-xl bg-slate-100 p-2"
+      class="flex w-72 shrink-0 flex-col rounded-xl bg-slate-100 p-2 dark:border dark:border-slate-800 dark:bg-slate-900/80"
     >
       <div class="mb-2 px-1">
         <div class="flex items-center justify-between gap-2">
@@ -148,28 +159,52 @@ const confirmRenameStage = stage => {
             v-if="editingStageId === stage.id"
             v-model="editingStageName"
             type="text"
-            class="w-full rounded border border-slate-300 px-2 py-1 text-sm"
+            class="w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
             @blur="confirmRenameStage(stage)"
             @keyup.enter="confirmRenameStage(stage)"
           />
           <button
             v-else
             type="button"
-            class="truncate text-left text-sm font-semibold text-slate-800 hover:underline"
+            class="truncate text-left text-sm font-semibold text-slate-800 hover:underline dark:text-slate-100"
             @click="startRenameStage(stage)"
           >
             {{ stage.name }}
           </button>
-          <button
-            type="button"
-            class="shrink-0 text-slate-400 hover:text-red-500"
-            :title="t('KANBAN.DELETE')"
-            @click="$emit('delete-stage', stage)"
-          >
-            <span class="i-lucide-trash-2 text-base" />
-          </button>
+          <div class="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              :title="t('KANBAN.AUTOMATION_TOGGLE_MOVE')"
+              @click="$emit('toggle-stage-automation', stage)"
+            >
+              <span
+                class="i-lucide-flag text-base"
+                :class="
+                  stage.stage_automation?.move_enabled
+                    ? 'text-green-500'
+                    : 'text-slate-300 dark:text-slate-600'
+                "
+              />
+            </button>
+            <button
+              type="button"
+              class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              :title="t('KANBAN.STAGE_AUTOMATION')"
+              @click="$emit('open-stage-automation', stage)"
+            >
+              <span class="i-lucide-settings text-base" />
+            </button>
+            <button
+              type="button"
+              class="text-slate-400 hover:text-red-500 dark:hover:text-red-400"
+              :title="t('KANBAN.DELETE')"
+              @click="$emit('delete-stage', stage)"
+            >
+              <span class="i-lucide-trash-2 text-base" />
+            </button>
+          </div>
         </div>
-        <p class="mt-1 text-xs text-slate-500">
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
           {{ stage.total_deals }} {{ t('KANBAN.DEALS') }} ·
           {{ formattedTotal(stage.total_amount_in_cents) }}
         </p>
@@ -185,23 +220,28 @@ const confirmRenameStage = stage => {
       >
         <template #item="{ element }">
           <div :data-deal-id="element.id" @click="$emit('select-deal', element)">
-            <DealCard :deal="element" />
+            <DealCard
+              :deal="element"
+              :card-display="cardDisplay"
+              :custom-field-definitions="customFieldDefinitions"
+              @open-tasks="$emit('open-tasks', $event)"
+            />
           </div>
         </template>
       </Draggable>
       <p
         v-if="dealsByStage(stage.id).length === 0"
-        class="px-1 py-2 text-center text-xs text-slate-400"
+        class="px-1 py-2 text-center text-xs text-slate-400 dark:text-slate-500"
       >
         {{ t('KANBAN.NO_DEALS') }}
       </p>
     </div>
-    <div class="flex w-72 shrink-0 flex-col gap-2">
-      <div class="rounded-xl bg-slate-100 p-2">
+    <div class="mr-4 flex w-80 min-w-80 shrink-0 flex-col gap-2">
+      <div class="rounded-xl bg-slate-100 p-2 dark:border dark:border-slate-800 dark:bg-slate-900/80">
         <input
           v-model="newStageName"
           type="text"
-          class="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+          class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
           :placeholder="t('KANBAN.NEW_STAGE')"
           @keyup.enter="
             newStageName.trim() && $emit('add-stage', newStageName.trim());
@@ -227,7 +267,7 @@ const confirmRenameStage = stage => {
       group="kanban"
       item-key="id"
       tag="div"
-      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-green-400 bg-green-50 px-3 py-2 text-sm font-medium text-green-700"
+      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-green-400 bg-green-50 px-3 py-2 text-sm font-medium text-green-700 dark:border-green-600 dark:bg-green-900/40 dark:text-green-300"
       @add="onDropZoneAdd('won', $event)"
     >
       <template #item>
@@ -242,7 +282,7 @@ const confirmRenameStage = stage => {
       group="kanban"
       item-key="id"
       tag="div"
-      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-red-400 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-red-400 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:border-red-600 dark:bg-red-900/40 dark:text-red-300"
       @add="onDropZoneAdd('lost', $event)"
     >
       <template #item>
@@ -257,7 +297,7 @@ const confirmRenameStage = stage => {
       group="kanban"
       item-key="id"
       tag="div"
-      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-slate-400 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700"
+      class="flex min-h-10 flex-1 items-center justify-center rounded-lg border-2 border-dashed border-slate-400 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
       @add="onDropZoneAdd('delete', $event)"
     >
       <template #item>

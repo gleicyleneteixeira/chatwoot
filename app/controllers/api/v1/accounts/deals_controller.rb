@@ -1,18 +1,42 @@
 class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   before_action :current_account
-  before_action :fetch_deal, except: [:index, :create]
+  before_action :fetch_deal, except: [:index, :create, :export, :import_template, :import]
   before_action :check_authorization
   before_action :resolve_conversation_id, only: [:create, :update]
 
   def index
-    @deals = Current.account.deals.includes(:contact, :stage, :pipeline, :conversation, :creator, :assignee, :events)
-    @deals = @deals.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
-    @deals = @deals.where(stage_id: params[:stage_id]) if params[:stage_id].present?
-    @deals = @deals.where(status: params[:status]) if params[:status].present?
-    @deals = @deals.where(contact_id: params[:contact_id]) if params[:contact_id].present?
-    @deals = @deals.where(conversation_id: params[:conversation_id]) if params[:conversation_id].present?
-    @deals = @deals.where('deals.name ILIKE ?', "%#{params[:q]}%") if params[:q].present?
-    @deals = @deals.order(:stage_id, :position)
+    @deals = deals_scope
+  end
+
+  # Exporta todos os negócios do funil (não só os carregados na tela), com
+  # os mesmos filtros da listagem.
+  def export
+    csv = Kanban::DealCsvExporter.new(deals_scope, export_custom_field_definitions).generate
+    send_data csv, filename: export_filename, type: 'text/csv; charset=utf-8', disposition: 'attachment'
+  end
+
+  # Modelo de planilha para importar: cabeçalhos do funil e uma linha de
+  # exemplo, no mesmo formato que a importação aceita.
+  def import_template
+    return render json: { message: 'Pipeline not found' }, status: :unprocessable_entity if params[:pipeline_id].blank?
+
+    pipeline = Current.account.pipelines.find(params[:pipeline_id])
+    csv = Kanban::DealCsvExporter.template(pipeline)
+    send_data csv, filename: "modelo-importacao-negocios-#{pipeline.name.parameterize}.csv",
+                  type: 'text/csv; charset=utf-8', disposition: 'attachment'
+  end
+
+  def import
+    file = params[:file]
+    return render json: { message: 'Selecione um arquivo CSV.' }, status: :unprocessable_entity if file.blank?
+    return render json: { message: 'Pipeline not found' }, status: :unprocessable_entity if params[:pipeline_id].blank?
+    return render json: { message: 'Stage not found' }, status: :unprocessable_entity if params[:stage_id].blank?
+
+    pipeline = Current.account.pipelines.find(params[:pipeline_id])
+    stage = pipeline.stages.find(params[:stage_id])
+    creator = Current.user if Current.user.is_a?(User)
+    result = Kanban::DealCsvImporter.new(account: Current.account, pipeline: pipeline, stage: stage, creator: creator).import(file)
+    render json: { imported: result.imported, failed: result.failed.map { |failure| { row: failure.row, error: failure.error } } }
   end
 
   def show; end
@@ -41,6 +65,30 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   end
 
   private
+
+  # Mesmos filtros da listagem; a exportação usa o mesmo escopo para trazer
+  # todos os negócios do funil, não só os carregados na tela.
+  def deals_scope
+    deals = Current.account.deals.includes(:contact, :stage, :pipeline, :conversation, :creator, :assignee, :events)
+    deals = deals.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
+    deals = deals.where(stage_id: params[:stage_id]) if params[:stage_id].present?
+    deals = deals.where(status: params[:status]) if params[:status].present?
+    deals = deals.where(contact_id: params[:contact_id]) if params[:contact_id].present?
+    deals = deals.where(conversation_id: params[:conversation_id]) if params[:conversation_id].present?
+    deals = deals.where('deals.name ILIKE ?', "%#{params[:q]}%") if params[:q].present?
+    deals.order(:stage_id, :position)
+  end
+
+  def export_custom_field_definitions
+    return [] if params[:pipeline_id].blank?
+
+    Current.account.deal_custom_field_definitions.where(pipeline_id: params[:pipeline_id]).ordered
+  end
+
+  def export_filename
+    pipeline = Current.account.pipelines.find_by(id: params[:pipeline_id]) if params[:pipeline_id].present?
+    "negocios-#{(pipeline&.name || 'funil').parameterize}-#{Date.current.iso8601}.csv"
+  end
 
   def fetch_deal
     @deal = Current.account.deals.find(params[:id])

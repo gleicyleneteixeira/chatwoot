@@ -4,7 +4,7 @@ class Api::V1::Accounts::PipelinesController < Api::V1::Accounts::BaseController
   before_action :check_authorization
 
   def index
-    @pipelines = Current.account.pipelines.ordered.includes(:stages)
+    @pipelines = Current.account.pipelines.ordered.includes({ stages: :stage_automation }, :deal_custom_field_definitions)
   end
 
   def show; end
@@ -18,8 +18,13 @@ class Api::V1::Accounts::PipelinesController < Api::V1::Accounts::BaseController
   end
 
   def destroy
-    @pipeline.destroy!
-    head :ok
+    if @pipeline.deals.open.exists?
+      render json: { message: 'Não é possível excluir o funil porque há negócios abertos nele.' },
+             status: :unprocessable_entity
+    else
+      @pipeline.destroy!
+      head :ok
+    end
   end
 
   private
@@ -30,7 +35,7 @@ class Api::V1::Accounts::PipelinesController < Api::V1::Accounts::BaseController
 
   def permitted_params
     params.require(:pipeline).permit(
-      :name, :position,
+      :name, :position, card_display: {},
       stages_attributes: [:id, :name, :position, :_destroy]
     )
   end
