@@ -3,6 +3,10 @@ import PipelinesAPI from '../../api/pipelines';
 import StagesAPI from '../../api/stages';
 import DealsAPI from '../../api/deals';
 import DealEventsAPI from '../../api/dealEvents';
+import DealNotesAPI from '../../api/dealNotes';
+import DealCustomFieldDefinitionsAPI from '../../api/dealCustomFieldDefinitions';
+import SchedulesAPI from '../../api/schedules';
+import ScheduledMessagesAPI from '../../api/scheduledMessages';
 
 // O store do kanban guarda listas diretas (pipelines, stages, deals...), não
 // um objeto com `.records`. Os helpers de MutationHelpers esperam
@@ -21,6 +25,9 @@ export const state = {
   deals: [],
   contactDeals: [],
   dealEvents: [],
+  dealNotes: [],
+  customFieldDefinitions: [],
+  schedules: { deal_tasks: [], conversation_messages: [] },
   uiFlags: {
     isFetching: false,
     isFetchingBoard: false,
@@ -62,6 +69,17 @@ export const getters = {
   getDealEvents: _state => dealId => {
     return _state.dealEvents.filter(event => event.deal_id === Number(dealId));
   },
+  getDealNotes: _state => dealId => {
+    return _state.dealNotes.filter(note => note.deal_id === Number(dealId));
+  },
+  getCustomFieldDefinitions: _state => pipelineId => {
+    return _state.customFieldDefinitions
+      .filter(definition => definition.pipeline_id === Number(pipelineId))
+      .sort((a, b) => a.position - b.position);
+  },
+  getSchedules(_state) {
+    return _state.schedules;
+  },
 };
 
 export const actions = {
@@ -74,6 +92,12 @@ export const actions = {
       commit(
         types.SET_KANBAN_STAGES,
         pipelines.flatMap(pipeline => pipeline.stages || [])
+      );
+      commit(
+        types.SET_KANBAN_CUSTOM_FIELD_DEFINITIONS,
+        pipelines.flatMap(
+          pipeline => pipeline.custom_field_definitions || []
+        )
       );
       return pipelines;
     } catch (error) {
@@ -121,6 +145,76 @@ export const actions = {
       throw new Error(error?.response?.data?.message);
     } finally {
       commit(types.SET_KANBAN_UI_FLAG, { isCreating: false });
+    }
+  },
+
+  updatePipeline: async function updatePipeline(
+    { commit },
+    { id, ...pipelineObj }
+  ) {
+    commit(types.SET_KANBAN_UI_FLAG, { isUpdating: true });
+    try {
+      const response = await PipelinesAPI.update(id, pipelineObj);
+      commit(types.EDIT_KANBAN_PIPELINE, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isUpdating: false });
+    }
+  },
+
+  deletePipeline: async function deletePipeline({ commit }, id) {
+    commit(types.SET_KANBAN_UI_FLAG, { isDeleting: true });
+    try {
+      await PipelinesAPI.delete(id);
+      commit(types.DELETE_KANBAN_PIPELINE, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isDeleting: false });
+    }
+  },
+
+  createCustomFieldDefinition: async function createCustomFieldDefinition(
+    { commit },
+    definitionObj
+  ) {
+    try {
+      const response =
+        await DealCustomFieldDefinitionsAPI.create(definitionObj);
+      commit(types.ADD_KANBAN_CUSTOM_FIELD_DEFINITION, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  updateCustomFieldDefinition: async function updateCustomFieldDefinition(
+    { commit },
+    { id, ...definitionObj }
+  ) {
+    try {
+      const response = await DealCustomFieldDefinitionsAPI.update(
+        id,
+        definitionObj
+      );
+      commit(types.EDIT_KANBAN_CUSTOM_FIELD_DEFINITION, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  deleteCustomFieldDefinition: async function deleteCustomFieldDefinition(
+    { commit },
+    id
+  ) {
+    try {
+      await DealCustomFieldDefinitionsAPI.delete(id);
+      commit(types.DELETE_KANBAN_CUSTOM_FIELD_DEFINITION, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
     }
   },
 
@@ -185,6 +279,19 @@ export const actions = {
       throw new Error(error?.response?.data?.message);
     } finally {
       commit(types.SET_KANBAN_UI_FLAG, { isUpdating: false });
+    }
+  },
+
+  // Recarrega um negócio do servidor para atualizar o indicador da próxima
+  // tarefa no card (o next_event muda ao criar/concluir uma tarefa).
+  refreshDeal: async function refreshDeal({ commit }, id) {
+    try {
+      const response = await DealsAPI.show(id);
+      commit(types.EDIT_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      // Ignore error
+      return null;
     }
   },
 
@@ -287,6 +394,82 @@ export const actions = {
       throw new Error(error?.response?.data?.message);
     }
   },
+
+  getDealNotes: async function getDealNotes({ commit }, dealId) {
+    try {
+      const response = await DealNotesAPI.get(dealId);
+      commit(types.SET_KANBAN_DEAL_NOTES, response.data.payload || []);
+      return response.data.payload || [];
+    } catch (error) {
+      // Ignore error
+      return [];
+    }
+  },
+
+  createDealNote: async function createDealNote(
+    { commit },
+    { dealId, ...noteObj }
+  ) {
+    try {
+      const response = await DealNotesAPI.create(dealId, noteObj);
+      commit(types.ADD_KANBAN_DEAL_NOTE, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  updateDealNote: async function updateDealNote(
+    { commit },
+    { dealId, id, ...noteObj }
+  ) {
+    try {
+      const response = await DealNotesAPI.update(dealId, id, noteObj);
+      commit(types.EDIT_KANBAN_DEAL_NOTE, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  deleteDealNote: async function deleteDealNote({ commit }, { dealId, id }) {
+    try {
+      await DealNotesAPI.delete(dealId, id);
+      commit(types.DELETE_KANBAN_DEAL_NOTE, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  getSchedules: async function getSchedules({ commit }, params = {}) {
+    commit(types.SET_KANBAN_UI_FLAG, { isFetching: true });
+    try {
+      const response = await SchedulesAPI.get(params);
+      const schedules = response.data || {
+        deal_tasks: [],
+        conversation_messages: [],
+      };
+      commit(types.SET_KANBAN_SCHEDULES, schedules);
+      return schedules;
+    } catch (error) {
+      // Ignore error
+      return { deal_tasks: [], conversation_messages: [] };
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isFetching: false });
+    }
+  },
+
+  cancelScheduledMessage: async function cancelScheduledMessage(
+    { dispatch },
+    { id, params = {} }
+  ) {
+    try {
+      await ScheduledMessagesAPI.cancel(id);
+      await dispatch('getSchedules', params);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
 };
 
 export const mutations = {
@@ -346,6 +529,36 @@ export const mutations = {
   },
   [types.DELETE_KANBAN_DEAL_EVENT](_state, eventId) {
     _state.dealEvents = removeRecord(_state.dealEvents, eventId);
+  },
+  [types.SET_KANBAN_DEAL_NOTES](_state, notes) {
+    _state.dealNotes = notes;
+  },
+  [types.ADD_KANBAN_DEAL_NOTE](_state, note) {
+    _state.dealNotes.push(note);
+  },
+  [types.EDIT_KANBAN_DEAL_NOTE](_state, note) {
+    updateRecord(_state.dealNotes, note);
+  },
+  [types.DELETE_KANBAN_DEAL_NOTE](_state, noteId) {
+    _state.dealNotes = removeRecord(_state.dealNotes, noteId);
+  },
+  [types.SET_KANBAN_CUSTOM_FIELD_DEFINITIONS](_state, definitions) {
+    _state.customFieldDefinitions = definitions;
+  },
+  [types.ADD_KANBAN_CUSTOM_FIELD_DEFINITION](_state, definition) {
+    _state.customFieldDefinitions.push(definition);
+  },
+  [types.EDIT_KANBAN_CUSTOM_FIELD_DEFINITION](_state, definition) {
+    updateRecord(_state.customFieldDefinitions, definition);
+  },
+  [types.DELETE_KANBAN_CUSTOM_FIELD_DEFINITION](_state, definitionId) {
+    _state.customFieldDefinitions = removeRecord(
+      _state.customFieldDefinitions,
+      definitionId
+    );
+  },
+  [types.SET_KANBAN_SCHEDULES](_state, schedules) {
+    _state.schedules = schedules;
   },
 };
 

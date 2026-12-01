@@ -506,6 +506,13 @@ pt_BR:
 
       Transcrição:
       %{format_messages}
+  deals:
+    history:
+      stage_change: 'Movido para %{stage}'
+      stage_change_from_to: 'movido da etapa %{from} para a etapa %{to}'
+      status_won: 'Negócio ganho'
+      status_lost: 'Negócio perdido'
+      status_open: 'Negócio reaberto'
   agent_capacity_policy:
     inbox_already_assigned: 'A caixa de entrada já foi atribuída a esta política'
   portals:

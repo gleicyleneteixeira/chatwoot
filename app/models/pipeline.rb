@@ -2,12 +2,13 @@
 #
 # Table name: pipelines
 #
-#  id         :bigint           not null, primary key
-#  name       :string           default(""), not null
-#  position   :integer          default(1), not null
-#  created_at :datetime         not null
-#  updated_at :datetime         not null
-#  account_id :bigint           not null
+#  id           :bigint           not null, primary key
+#  card_display :jsonb            not null
+#  name         :string           default(""), not null
+#  position     :integer          default(1), not null
+#  created_at   :datetime         not null
+#  updated_at   :datetime         not null
+#  account_id   :bigint           not null
 #
 # Indexes
 #
@@ -19,6 +20,7 @@ class Pipeline < ApplicationRecord
   belongs_to :account
   has_many :stages, -> { order(:position) }, dependent: :destroy
   has_many :deals, dependent: :destroy
+  has_many :deal_custom_field_definitions, -> { order(:position) }, dependent: :destroy
 
   accepts_nested_attributes_for :stages, reject_if: :all_blank, allow_destroy: true
 

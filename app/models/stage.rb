@@ -20,6 +20,10 @@ class Stage < ApplicationRecord
   belongs_to :account
   belongs_to :pipeline
   has_many :deals, -> { order(:position) }, dependent: :destroy
+  has_one :stage_automation, dependent: :destroy
+  has_many :stage_reminder_deliveries, dependent: :destroy
+
+  accepts_nested_attributes_for :stage_automation, update_only: true
 
   validates :name, presence: true
   validate :pipeline_belongs_to_account

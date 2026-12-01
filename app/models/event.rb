@@ -30,6 +30,8 @@ class Event < ApplicationRecord
 
   validates :kind, presence: true
   validates :title, presence: true
+  validates :message_content, presence: true, if: -> { kind == 'activity' && message? }
+  validates :scheduled_at, presence: true, if: -> { kind == 'activity' && message? }
   validate :records_belong_to_account
 
   enum kind: {
@@ -39,8 +41,15 @@ class Event < ApplicationRecord
     deal_opened: 'deal_opened',
     deal_won: 'deal_won',
     deal_lost: 'deal_lost',
-    deal_reopened: 'deal_reopened'
+    deal_reopened: 'deal_reopened',
+    notification_move: 'notification_move',
+    notification_reminder: 'notification_reminder',
+    notification_task_message: 'notification_task_message'
   }
+
+  # Tipo do agendamento de uma tarefa: só avisar (lembrete) ou enviar uma
+  # mensagem para a conversa do contato na data/hora marcada.
+  enum schedule_type: { reminder: 'reminder', message: 'message' }
 
   enum status: { sent: 0, delivered: 1, read: 2, failed: 3 }
 
@@ -49,6 +58,13 @@ class Event < ApplicationRecord
   scope :planned_overdue, -> { planned.where('scheduled_at < ?', Time.current) }
   scope :planned_without_date, -> { to_do.where(auto_done: false, scheduled_at: nil) }
   scope :done, -> { where.not(done_at: nil).order(done_at: :desc) }
+  # Tarefas de envio de mensagem cujo horário chegou e ainda não foram
+  # concluídas — o job de envio marca como concluída ao enviar.
+  scope :due_message_tasks, -> {
+    where(kind: 'activity', schedule_type: 'message', done_at: nil)
+      .where.not(scheduled_at: nil)
+      .where('scheduled_at <= ?', Time.current)
+  }
 
   def done?
     done_at.present?

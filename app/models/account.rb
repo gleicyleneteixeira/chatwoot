@@ -80,6 +80,7 @@ class Account < ApplicationRecord
   has_many :pipelines, dependent: :destroy_async
   has_many :stages, dependent: :destroy_async
   has_many :deals, dependent: :destroy_async
+  has_many :deal_custom_field_definitions, dependent: :destroy_async
   has_many :events, dependent: :destroy_async
   has_many :attachments, dependent: :destroy
   has_many :group_contacts, dependent: :destroy
