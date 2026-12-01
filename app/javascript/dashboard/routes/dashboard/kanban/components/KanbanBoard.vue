@@ -30,11 +30,11 @@ const emit = defineEmits([
   'mark-as-won',
   'request-lost',
   'request-delete',
-  'add-stage',
   'rename-stage',
   'delete-stage',
   'open-stage-automation',
   'toggle-stage-automation',
+  'open-stage-bulk-message',
 ]);
 
 const { t } = useI18n();
@@ -43,7 +43,6 @@ const localDeals = ref({});
 const wonZone = ref([]);
 const lostZone = ref([]);
 const deleteZone = ref([]);
-const newStageName = ref('');
 const editingStageId = ref(null);
 const editingStageName = ref('');
 
@@ -174,11 +173,19 @@ const confirmRenameStage = stage => {
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
+              class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              :title="t('KANBAN.BULK_MESSAGE')"
+              @click="$emit('open-stage-bulk-message', stage)"
+            >
+              <span class="i-lucide-megaphone text-base" />
+            </button>
+            <button
+              type="button"
               :title="t('KANBAN.AUTOMATION_TOGGLE_MOVE')"
               @click="$emit('toggle-stage-automation', stage)"
             >
               <span
-                class="i-lucide-flag text-base"
+                class="i-lucide-message-circle text-base"
                 :class="
                   stage.stage_automation?.move_enabled
                     ? 'text-green-500'
@@ -235,30 +242,6 @@ const confirmRenameStage = stage => {
       >
         {{ t('KANBAN.NO_DEALS') }}
       </p>
-    </div>
-    <div class="mr-4 flex w-80 min-w-80 shrink-0 flex-col gap-2">
-      <div class="rounded-xl bg-slate-100 p-2 dark:border dark:border-slate-800 dark:bg-slate-900/80">
-        <input
-          v-model="newStageName"
-          type="text"
-          class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-          :placeholder="t('KANBAN.NEW_STAGE')"
-          @keyup.enter="
-            newStageName.trim() && $emit('add-stage', newStageName.trim());
-            newStageName = '';
-          "
-        />
-        <button
-          type="button"
-          class="mt-2 w-full rounded-lg bg-woot-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-woot-600"
-          @click="
-            newStageName.trim() && $emit('add-stage', newStageName.trim());
-            newStageName = '';
-          "
-        >
-          {{ t('KANBAN.ADD_STAGE') }}
-        </button>
-      </div>
     </div>
   </div>
   <div class="mt-2 flex flex-wrap gap-2">

@@ -124,6 +124,7 @@ const onConfirmDialog = async () => {
   if (!action) return;
   try {
     await action();
+    confirmDialogRef.value?.close?.();
   } catch (error) {
     useAlert(error.message || t('KANBAN.API.ERROR'));
   }
@@ -161,6 +162,45 @@ const moveStage = async (stage, direction) => {
     await store.dispatch('kanban/getPipelines');
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const newStageName = ref('');
+const isCreatingStage = ref(false);
+
+const moveField = async (definition, direction) => {
+  const index = definitions.value.findIndex(item => item.id === definition.id);
+  const other = definitions.value[index + direction];
+  if (!other) return;
+  try {
+    await store.dispatch('kanban/updateCustomFieldDefinition', {
+      id: definition.id,
+      position: other.position,
+    });
+    await store.dispatch('kanban/updateCustomFieldDefinition', {
+      id: other.id,
+      position: definition.position,
+    });
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const onAddStage = async () => {
+  const name = newStageName.value.trim();
+  if (!name) return;
+  isCreatingStage.value = true;
+  try {
+    await store.dispatch('kanban/createStage', {
+      pipeline_id: props.pipeline.id,
+      name,
+    });
+    newStageName.value = '';
+    await store.dispatch('kanban/getPipelines');
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    isCreatingStage.value = false;
   }
 };
 
@@ -230,7 +270,12 @@ const saveField = async () => {
     }
     resetFieldForm();
   } catch (error) {
-    useAlert(error.message || t('KANBAN.API.ERROR'));
+    const message = error.message || '';
+    useAlert(
+      message.includes('already been taken')
+        ? t('KANBAN.CUSTOM_FIELD_NAME_TAKEN')
+        : message || t('KANBAN.API.ERROR')
+    );
   } finally {
     isSavingField.value = false;
   }
@@ -273,6 +318,7 @@ const saveCardDisplay = async () => {
     ref="dialogRef"
     type="edit"
     width="2xl"
+    :overflow-y-auto="true"
     :title="t('KANBAN.PIPELINE_SETTINGS')"
     :show-confirm-button="false"
     @close="$emit('close')"
@@ -330,6 +376,23 @@ const saveCardDisplay = async () => {
               </span>
             </li>
           </ul>
+          <div class="mt-2 flex gap-2">
+            <input
+              v-model="newStageName"
+              type="text"
+              class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              :placeholder="t('KANBAN.NEW_STAGE')"
+              @keyup.enter="onAddStage"
+            />
+            <button
+              type="button"
+              :disabled="isCreatingStage"
+              class="shrink-0 rounded-lg bg-woot-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+              @click="onAddStage"
+            >
+              {{ t('KANBAN.ADD_STAGE') }}
+            </button>
+          </div>
         </div>
         <div>
           <button
@@ -355,7 +418,7 @@ const saveCardDisplay = async () => {
         </h3>
         <ul v-if="definitions.length > 0" class="flex flex-col gap-1">
           <li
-            v-for="definition in definitions"
+            v-for="(definition, index) in definitions"
             :key="definition.id"
             class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
           >
@@ -376,7 +439,25 @@ const saveCardDisplay = async () => {
                 {{ t('KANBAN.CUSTOM_FIELD_SHOW_IN_CARD') }}
               </span>
             </span>
-            <span class="flex shrink-0 gap-2">
+            <span class="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                :disabled="index === 0"
+                class="rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
+                :title="t('KANBAN.MOVE_UP')"
+                @click="moveField(definition, -1)"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                :disabled="index === definitions.length - 1"
+                class="rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
+                :title="t('KANBAN.MOVE_DOWN')"
+                @click="moveField(definition, 1)"
+              >
+                ↓
+              </button>
               <button
                 type="button"
                 class="text-xs font-medium text-woot-500 hover:underline"

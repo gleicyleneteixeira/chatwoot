@@ -137,7 +137,11 @@ Rails.application.routes.draw do
           end
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
           resources :pipelines, only: [:index, :show, :create, :update, :destroy]
-          resources :stages, only: [:index, :show, :create, :update, :destroy]
+          resources :stages, only: [:index, :show, :create, :update, :destroy] do
+            member do
+              post :bulk_message
+            end
+          end
           resources :deal_custom_field_definitions, only: [:index, :show, :create, :update, :destroy]
           resources :schedules, only: [:index]
           resources :deals, only: [:index, :show, :create, :update, :destroy] do

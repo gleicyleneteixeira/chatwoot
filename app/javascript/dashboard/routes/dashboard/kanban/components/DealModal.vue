@@ -45,6 +45,7 @@ const form = ref({
   stage_id: props.stages[0]?.id || null,
   priority_level: 'none',
   amount: '',
+  expected_close_at: '',
   contact_id: props.prefilledContactId || null,
   custom_attributes: {},
   // O campo mostra o número da conversa que aparece na tela (display_id),
@@ -119,6 +120,7 @@ const buildPayload = () => {
     stage_id: form.value.stage_id,
     priority_level: form.value.priority_level,
     amount_in_cents: Math.round(Number(form.value.amount || 0) * 100),
+    expected_close_at: form.value.expected_close_at || null,
     contact_id: form.value.contact_id,
     pipeline_id: props.pipelineId,
   };
@@ -242,6 +244,14 @@ const save = async () => {
           :message="t('KANBAN.CONVERSATION_ID_HELP')"
         />
       </div>
+      <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+        {{ t('KANBAN.EXPECTED_CLOSE_AT') }}
+        <input
+          v-model="form.expected_close_at"
+          type="date"
+          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        />
+      </label>
       <div
         v-if="customFieldDefinitions.length > 0"
         class="flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-700"

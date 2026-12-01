@@ -23,6 +23,21 @@ class Api::V1::Accounts::StagesController < Api::V1::Accounts::BaseController
     @stage.update!(permitted_params)
   end
 
+  # Disparo em massa: a mesma mensagem para os contatos de todos os
+  # negócios abertos da etapa. O envio é assíncrono, com pausa entre os
+  # envios; a resposta traz quantos negócios vão receber a mensagem.
+  def bulk_message
+    message = params[:message].to_s.strip
+    if message.blank?
+      return render json: { message: 'Message is blank' }, status: :unprocessable_entity
+    end
+
+    count = @stage.deals.open.where.not(conversation_id: nil).count
+    sender = Current.user if Current.user.is_a?(User)
+    Kanban::StageBulkMessageJob.perform_later(@stage.id, Current.account.id, sender&.id, message)
+    render json: { count: count }
+  end
+
   def destroy
     @stage.destroy!
     head :ok

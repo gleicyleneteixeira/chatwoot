@@ -61,6 +61,12 @@ class Deal < ApplicationRecord
     events.planned.first
   end
 
+  # Última troca de etapa (ou a criação, se nunca trocou). Calculado a
+  # partir dos eventos já carregados para não gerar N+1 na listagem.
+  def last_stage_change_at
+    events.select { |event| event.kind == 'deal_stage_change' }.map(&:created_at).max || created_at
+  end
+
   def mark_as_won!
     update!(status: :won)
   end

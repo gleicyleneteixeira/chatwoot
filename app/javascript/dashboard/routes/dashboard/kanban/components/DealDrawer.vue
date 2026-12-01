@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
+import { getInboxIconByType } from 'dashboard/helper/inbox';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import DealCustomFieldInputs from './DealCustomFieldInputs.vue';
@@ -40,6 +41,14 @@ const store = useStore();
 
 const deal = computed(() => store.getters['kanban/getDealById'](props.dealId));
 const agents = useMapGetter('agents/getAgents');
+
+// O atalho da conversa mostra o ícone do canal (WhatsApp, e-mail,
+// Instagram, TikTok...), igual à lista de conversas.
+const conversationIcon = computed(() => {
+  const conversation = deal.value?.conversation;
+  if (!conversation?.channel_type) return 'i-lucide-message-circle';
+  return getInboxIconByType(conversation.channel_type, conversation.medium);
+});
 const pipelineName = computed(
   () =>
     store.getters['kanban/getPipelineById'](props.pipelineId)?.name || ''
@@ -59,10 +68,38 @@ const form = ref({
   priority_level: 'none',
   status: 'open',
   amount: '',
-  lost_reason: '',
+  expected_close_at: '',
   assignee_id: null,
   custom_attributes: {},
 });
+
+// Motivos de perda: lista fixa; "Outro" abre um campo de texto livre e o
+// motivo salvo é o texto digitado, não a palavra "Outro".
+const LOST_REASON_OPTIONS = [
+  'Não aprovado',
+  'Desistiu',
+  'Fechou com outro banco',
+  'Sem margem',
+  'Documento incompleto',
+  'Outro',
+];
+
+const lostReasonOption = ref('');
+const lostReasonOther = ref('');
+
+const initLostReason = currentDeal => {
+  const reason = currentDeal?.lost_reason || '';
+  if (LOST_REASON_OPTIONS.includes(reason)) {
+    lostReasonOption.value = reason;
+    lostReasonOther.value = '';
+  } else if (reason) {
+    lostReasonOption.value = 'Outro';
+    lostReasonOther.value = reason;
+  } else {
+    lostReasonOption.value = '';
+    lostReasonOther.value = '';
+  }
+};
 const isSaving = ref(false);
 
 const newNoteBody = ref('');
@@ -80,6 +117,8 @@ const newTask = ref({
 const editingTaskId = ref(null);
 const tasksSectionRef = ref(null);
 const highlightTasks = ref(false);
+const taskTitleRef = ref(null);
+const showNextTaskHint = ref(false);
 
 const resetTaskForm = () => {
   newTask.value = {
@@ -89,6 +128,7 @@ const resetTaskForm = () => {
     message_content: '',
   };
   editingTaskId.value = null;
+  showNextTaskHint.value = false;
 };
 
 // O input datetime-local espera "AAAA-MM-DDTHH:mm" no horário local;
@@ -187,10 +227,11 @@ const initForm = currentDeal => {
     priority_level: currentDeal?.priority_level || 'none',
     status: currentDeal?.status || 'open',
     amount: currentDeal ? (currentDeal.amount_in_cents || 0) / 100 : '',
-    lost_reason: currentDeal?.lost_reason || '',
+    expected_close_at: currentDeal?.expected_close_at || '',
     assignee_id: currentDeal?.assignee_id || null,
     custom_attributes: { ...(currentDeal?.custom_attributes || {}) },
   };
+  initLostReason(currentDeal);
 };
 
 const loadDealData = () => {
@@ -234,8 +275,12 @@ const buildPayload = () => {
     stage_id: form.value.stage_id,
     priority_level: form.value.priority_level,
     amount_in_cents: Math.round(Number(form.value.amount || 0) * 100),
+    expected_close_at: form.value.expected_close_at || null,
     status: form.value.status,
-    lost_reason: form.value.lost_reason,
+    lost_reason:
+      lostReasonOption.value === 'Outro'
+        ? lostReasonOther.value.trim()
+        : lostReasonOption.value,
     assignee_id: form.value.assignee_id || null,
   };
   // Só envia os valores dos campos que ainda existem no funil; campo
@@ -383,6 +428,7 @@ const cancelEditTask = () => {
 };
 
 const toggleTaskDone = async event => {
+  const wasDone = event.done;
   try {
     await store.dispatch('kanban/updateDealEvent', {
       dealId: props.dealId,
@@ -390,6 +436,18 @@ const toggleTaskDone = async event => {
       done: !event.done,
     });
     store.dispatch('kanban/refreshDeal', props.dealId);
+    // Tarefa concluída: sugere a próxima na hora — rola o formulário
+    // para a vista, foca o título e mostra a dica.
+    if (!wasDone) {
+      showNextTaskHint.value = true;
+      nextTick(() => {
+        tasksSectionRef.value?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+        taskTitleRef.value?.$el?.querySelector('input')?.focus();
+      });
+    }
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -513,6 +571,16 @@ const deleteTask = async event => {
             </select>
           </label>
         </div>
+        <label
+          class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+        >
+          {{ t('KANBAN.EXPECTED_CLOSE_AT') }}
+          <input
+            v-model="form.expected_close_at"
+            type="date"
+            class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          />
+        </label>
         <div
           v-if="customFieldDefinitions.length > 0"
           class="flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-700"
@@ -544,12 +612,31 @@ const deleteTask = async event => {
               </option>
             </select>
           </label>
-          <Input
-            v-if="form.status === 'lost'"
-            v-model="form.lost_reason"
-            :label="t('KANBAN.LOST_REASON')"
-            :placeholder="t('KANBAN.LOST_REASON_PLACEHOLDER')"
-          />
+          <div v-if="form.status === 'lost'" class="flex flex-col gap-2">
+            <label
+              class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+            >
+              {{ t('KANBAN.LOST_REASON') }}
+              <select
+                v-model="lostReasonOption"
+                class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">{{ t('KANBAN.LOST_REASON_PLACEHOLDER') }}</option>
+                <option
+                  v-for="option in LOST_REASON_OPTIONS"
+                  :key="option"
+                  :value="option"
+                >
+                  {{ option === 'Outro' ? t('KANBAN.LOST_REASON_OTHER') : option }}
+                </option>
+              </select>
+            </label>
+            <Input
+              v-if="lostReasonOption === 'Outro'"
+              v-model="lostReasonOther"
+              :placeholder="t('KANBAN.LOST_REASON_OTHER_PLACEHOLDER')"
+            />
+          </div>
         </div>
         <div>
           <button
@@ -573,7 +660,7 @@ const deleteTask = async event => {
             }"
             class="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <span class="i-lucide-message-circle text-base" />
+            <span :class="conversationIcon" class="text-base" />
             {{ t('KANBAN.OPEN_CONVERSATION') }}
           </router-link>
         </div>
@@ -673,6 +760,7 @@ const deleteTask = async event => {
           <div class="mt-2 flex flex-col gap-2">
             <div class="flex gap-2">
               <Input
+                ref="taskTitleRef"
                 v-model="newTask.title"
                 class="flex-1"
                 :placeholder="t('KANBAN.TASK_TITLE_PLACEHOLDER')"
@@ -730,6 +818,12 @@ const deleteTask = async event => {
                 {{ editingTaskId ? t('KANBAN.SAVE') : t('KANBAN.NEW_TASK') }}
               </button>
             </div>
+            <p
+              v-if="showNextTaskHint"
+              class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+            >
+              {{ t('KANBAN.NEXT_TASK_HINT') }}
+            </p>
           </div>
           <ul
             v-if="pendingTasks.length > 0 || doneTasks.length > 0"

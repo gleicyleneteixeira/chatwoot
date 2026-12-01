@@ -1,6 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { getInboxIconByType } from 'dashboard/helper/inbox';
 
 const props = defineProps({
   deal: {
@@ -54,6 +55,32 @@ const visibleCustomFields = computed(() =>
     )
 );
 
+// Clicar no selo do campo copia o valor (o que aparece no card) para a
+// área de transferência; o ícone vira um ✓ por 1,5s para confirmar.
+const copiedFieldId = ref(null);
+
+const copyFieldValue = async field => {
+  if (!field.value || !navigator?.clipboard) return;
+  try {
+    await navigator.clipboard.writeText(field.value);
+    copiedFieldId.value = field.id;
+    setTimeout(() => {
+      if (copiedFieldId.value === field.id) copiedFieldId.value = null;
+    }, 1500);
+  } catch {
+    // Sem acesso à área de transferência; o valor continua visível no card.
+  }
+};
+
+// O balão da conversa mostra o ícone do canal (WhatsApp, e-mail,
+// Instagram, TikTok...), igual à lista de conversas; sem canal, o balão
+// genérico de antes.
+const conversationIcon = computed(() => {
+  const conversation = props.deal.conversation;
+  if (!conversation?.channel_type) return 'i-lucide-message-circle';
+  return getInboxIconByType(conversation.channel_type, conversation.medium);
+});
+
 const statusBadgeClass = computed(() => {
   if (props.deal.status === 'won') return 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200';
   if (props.deal.status === 'lost') return 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200';
@@ -79,6 +106,13 @@ const priorityLabel = computed(() => {
     return t('KANBAN.PRIORITY_MEDIUM');
   if (props.deal.priority_level === 'low') return t('KANBAN.PRIORITY_LOW');
   return t('KANBAN.PRIORITY_NONE');
+});
+
+const priorityMarks = computed(() => {
+  if (props.deal.priority_level === 'high') return '!!!';
+  if (props.deal.priority_level === 'medium') return '!!';
+  if (props.deal.priority_level === 'low') return '!';
+  return '';
 });
 
 const formattedAmount = computed(() => {
@@ -135,19 +169,91 @@ const dueTime = computed(() => {
   });
 });
 
+// Contador do atraso: menos de 1h em minutos, até 23h59 em horas,
+// a partir de 1 dia em dias (1, 2, 3...).
+const overdueText = computed(() => {
+  const due = new Date(props.deal.next_event.scheduled_at);
+  const diffMs = Date.now() - due.getTime();
+  const diffMinutes = Math.floor(diffMs / 60_000);
+  if (diffMinutes < 60) {
+    return t('KANBAN.OVERDUE_MINUTES', { count: Math.max(diffMinutes, 1) });
+  }
+  const diffHours = Math.floor(diffMs / 3_600_000);
+  if (diffHours < 24) {
+    return t('KANBAN.OVERDUE_HOURS', { count: diffHours });
+  }
+  const diffDays = Math.floor(diffMs / 86_400_000);
+  if (diffDays === 1) return t('KANBAN.OVERDUE_DAY');
+  return t('KANBAN.OVERDUE_DAYS', { count: diffDays });
+});
+
 const taskDueText = computed(() => {
   if (taskDueState.value === 'none') return t('KANBAN.NO_TASK');
-  if (taskDueState.value === 'overdue')
-    return `${t('KANBAN.OVERDUE')} · ${dueDateTime.value}`;
+  if (taskDueState.value === 'overdue') return overdueText.value;
   if (taskDueState.value === 'due_today')
     return `${t('KANBAN.DUE_TODAY')} · ${dueTime.value}`;
   return dueDateTime.value;
+});
+
+// A borda do card acompanha a cor do prazo: verde em dia, amarelo vence
+// hoje, vermelho vencido. Sem tarefa com data, a borda fica neutra.
+const cardBorderClass = computed(() => {
+  if (taskDueState.value === 'overdue')
+    return 'border-2 border-red-500 dark:border-red-500';
+  if (taskDueState.value === 'due_today')
+    return 'border-2 border-amber-500 dark:border-amber-500';
+  if (taskDueState.value === 'future')
+    return 'border-2 border-green-500 dark:border-green-500';
+  return 'border border-slate-200 dark:border-slate-700';
+});
+
+// Selo de negócio parado: dias desde a última troca de etapa (ou a
+// criação, se nunca trocou); só para negócios abertos, a partir de 3 dias.
+const stalledDays = computed(() => {
+  if (props.deal.status !== 'open' || !props.deal.last_stage_change_at) return 0;
+  const diffMs =
+    Date.now() - new Date(props.deal.last_stage_change_at).getTime();
+  return Math.floor(diffMs / 86_400_000);
+});
+
+const stalledClass = computed(() => {
+  if (stalledDays.value >= 7)
+    return 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200';
+  return 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
+});
+
+// Data prevista de fechamento: a data vem do servidor como "AAAA-MM-DD";
+// o "T00:00:00" faz o navegador ler como data local, não UTC.
+const closeDate = computed(() => {
+  if (!props.deal.expected_close_at) return null;
+  return new Date(`${props.deal.expected_close_at}T00:00:00`);
+});
+
+const closeOverdue = computed(() => {
+  if (props.deal.status !== 'open' || !closeDate.value) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return closeDate.value < today;
+});
+
+const closeDateText = computed(() => {
+  if (!closeDate.value) return '';
+  return closeDate.value.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+  });
+});
+
+const closeDateFull = computed(() => {
+  if (!closeDate.value) return '';
+  return closeDate.value.toLocaleDateString('pt-BR');
 });
 </script>
 
 <template>
   <div
-    class="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm hover:border-woot-500 dark:border-slate-700 dark:bg-slate-800"
+    class="cursor-pointer rounded-lg bg-white p-3 shadow-sm hover:border-woot-500 dark:bg-slate-800"
+    :class="cardBorderClass"
   >
     <div class="flex items-start justify-between gap-2">
       <span class="text-sm font-medium text-slate-900 dark:text-slate-100">{{ deal.name }}</span>
@@ -159,6 +265,28 @@ const taskDueText = computed(() => {
         {{ statusLabel }}
       </span>
     </div>
+    <div v-if="stalledDays >= 3" class="mt-2">
+      <span
+        class="rounded-full px-2 py-0.5 text-xs font-medium"
+        :class="stalledClass"
+      >
+        {{ t('KANBAN.STALLED_DAYS', { count: stalledDays }) }}
+      </span>
+    </div>
+    <div v-if="deal.expected_close_at && deal.status === 'open'" class="mt-2">
+      <span
+        v-if="closeOverdue"
+        class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/60 dark:text-red-200"
+      >
+        {{ t('KANBAN.CLOSE_OVERDUE', { date: closeDateText }) }}
+      </span>
+      <span
+        v-else
+        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+      >
+        {{ t('KANBAN.CLOSE_DATE', { date: closeDateFull }) }}
+      </span>
+    </div>
     <div
       v-if="(isVisible('priority') && deal.priority_level && deal.priority_level !== 'none') || (isVisible('amount') && deal.amount_in_cents > 0)"
       class="mt-2 flex items-center justify-between gap-2"
@@ -167,7 +295,7 @@ const taskDueText = computed(() => {
         v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
         class="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
       >
-        <span class="i-lucide-flag" :class="priorityClass" />
+        <span class="font-bold" :class="priorityClass">{{ priorityMarks }}</span>
         {{ priorityLabel }}
       </span>
       <span
@@ -198,13 +326,26 @@ const taskDueText = computed(() => {
       v-if="visibleCustomFields.length > 0"
       class="mt-2 flex flex-col items-start gap-1"
     >
-      <span
+      <button
         v-for="field in visibleCustomFields"
         :key="field.id"
-        class="max-w-full truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+        type="button"
+        class="flex max-w-full items-center gap-1 truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600"
+        :title="
+          copiedFieldId === field.id
+            ? t('KANBAN.COPIED')
+            : t('KANBAN.COPY_VALUE')
+        "
+        @click.stop="copyFieldValue(field)"
       >
-        {{ field.label }}: {{ field.value }}
-      </span>
+        <span class="truncate">{{ field.label }}: {{ field.value }}</span>
+        <span
+          class="shrink-0"
+          :class="
+            copiedFieldId === field.id ? 'i-lucide-check' : 'i-lucide-copy'
+          "
+        />
+      </button>
     </div>
     <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-700">
       <span
@@ -223,7 +364,7 @@ const taskDueText = computed(() => {
         :title="t('KANBAN.CONVERSATION')"
         @click.stop
       >
-        <span class="i-lucide-message-circle text-base" />
+        <span :class="conversationIcon" class="text-base" />
       </router-link>
       <span
         v-if="isVisible('assignee') && deal.assignee"
