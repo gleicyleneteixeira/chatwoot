@@ -323,7 +323,7 @@ const saveCardDisplay = async () => {
     :show-confirm-button="false"
     @close="$emit('close')"
   >
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-6 max-h-[70dvh] overflow-y-auto pr-1">
       <section class="flex flex-col gap-3">
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.GENERAL') }}

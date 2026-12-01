@@ -221,6 +221,7 @@ const allUnreadCount = useMapGetter(
   'conversationUnreadCounts/getAllUnreadCount'
 );
 const notificationUnreadCount = useMapGetter('notifications/getUnreadCount');
+const pipelines = useMapGetter('kanban/getPipelines');
 const getInboxUnreadCount = useMapGetter(
   'conversationUnreadCounts/getInboxUnreadCount'
 );
@@ -259,6 +260,7 @@ onMounted(() => {
   store.dispatch('attributes/get');
   store.dispatch('customViews/get', 'conversation');
   store.dispatch('customViews/get', 'contact');
+  store.dispatch('kanban/getPipelines');
 });
 
 watch([accountId, hasConversationUnreadCounts], fetchConversationUnreadCounts, {
@@ -486,13 +488,6 @@ const menuItems = computed(() => {
             }),
           })),
         },
-        {
-          name: 'Scheduled messages',
-          label: 'Agendamentos',
-          icon: 'i-lucide-calendar-clock',
-          to: accountScopedRoute('scheduled_messages'),
-          activeOn: ['scheduled_messages'],
-        },
       ],
     },
     {
@@ -584,13 +579,20 @@ const menuItems = computed(() => {
           to: accountScopedRoute('kanban_dashboard'),
           activeOn: ['kanban_dashboard'],
         },
-        {
-          name: 'Schedules',
-          label: t('KANBAN.SCHEDULES'),
-          to: accountScopedRoute('kanban_schedules'),
-          activeOn: ['kanban_schedules'],
-        },
+        ...pipelines.value.map(pipeline => ({
+          name: `Kanban pipeline ${pipeline.id}`,
+          label: pipeline.name,
+          to: accountScopedRoute('kanban_dashboard', {}, { pipeline_id: pipeline.id }),
+          activeOn: ['kanban_dashboard'],
+        })),
       ],
+    },
+    {
+      name: 'Schedules',
+      label: t('KANBAN.SCHEDULES'),
+      icon: 'i-lucide-calendar-clock',
+      to: accountScopedRoute('kanban_schedules'),
+      activeOn: ['kanban_schedules'],
     },
     {
       name: 'Reports',

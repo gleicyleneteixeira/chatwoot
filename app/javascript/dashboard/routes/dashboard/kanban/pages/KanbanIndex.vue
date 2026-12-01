@@ -244,6 +244,18 @@ const loadBoard = async pipelineId => {
   await store.dispatch('kanban/getBoard', pipelineId);
 };
 
+// Trocar de funil pelo menu lateral (quando já está no quadro).
+watch(
+  () => route.query.pipeline_id,
+  async pipelineId => {
+    const id = Number(pipelineId);
+    if (id && id !== selectedPipelineId.value) {
+      selectedPipelineId.value = id;
+      await loadBoard(id);
+    }
+  }
+);
+
 const init = async () => {
   if (!agents.value?.length) store.dispatch('agents/get');
   const loaded = await store.dispatch('kanban/getPipelines');
