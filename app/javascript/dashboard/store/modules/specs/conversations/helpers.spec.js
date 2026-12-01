@@ -230,6 +230,21 @@ describe('#filterByUnattended', () => {
   it('returns true if conversation type is unattended and has first reply', () => {
     expect(filterByUnattended(true, 'mentions', 123)).toEqual(true);
   });
+  it('returns true if assignee type is waiting and has no first reply', () => {
+    expect(
+      filterByUnattended(true, 'all', undefined, undefined, 'waiting')
+    ).toEqual(true);
+  });
+  it('returns false if assignee type is waiting, has first reply and is not waiting', () => {
+    expect(filterByUnattended(true, 'all', 123, 0, 'waiting')).toEqual(
+      false
+    );
+  });
+  it('returns true if assignee type is waiting and is waiting since', () => {
+    expect(filterByUnattended(true, 'all', 123, 123, 'waiting')).toEqual(
+      true
+    );
+  });
 });
 
 describe('#filterGroupsByAssigneeType', () => {

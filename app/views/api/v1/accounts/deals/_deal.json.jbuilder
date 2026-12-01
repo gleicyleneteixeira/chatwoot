@@ -4,6 +4,7 @@ json.status deal.status
 json.priority_level deal.priority_level
 json.position deal.position
 json.amount_in_cents deal.amount_in_cents
+json.custom_attributes deal.custom_attributes
 json.lost_reason deal.lost_reason
 json.won_at deal.won_at
 json.lost_at deal.lost_at

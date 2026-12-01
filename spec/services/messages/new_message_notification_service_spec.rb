@@ -111,5 +111,23 @@ describe Messages::NewMessageNotificationService do
                                             secondary_actor: message)).not_to exist
       end
     end
+
+    context 'when conversation is unassigned' do
+      let(:unassigned_conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil) }
+      let(:message) { create(:message, conversation: unassigned_conversation, account: account) }
+
+      before do
+        described_class.new(message: message).perform
+      end
+
+      it 'creates notifications for inbox members' do
+        expect(participating_agent_1.notifications.where(notification_type: 'assigned_conversation_new_message',
+                                                         account: account, primary_actor: message.conversation,
+                                                         secondary_actor: message)).to exist
+        expect(participating_agent_2.notifications.where(notification_type: 'assigned_conversation_new_message',
+                                                         account: account, primary_actor: message.conversation,
+                                                         secondary_actor: message)).to exist
+      end
+    end
   end
 end

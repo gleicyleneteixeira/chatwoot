@@ -21,7 +21,7 @@
     },
     "FILTER_ALL": "Todos",
     "ASSIGNEE_TYPE_TABS": {
-      "waiting": "Aguardando",
+      "waiting": "Não atendida",
       "me": "Minhas",
       "unassigned": "Não atribuídas",
       "all": "Todos",

@@ -15,6 +15,11 @@ class Api::V1::Accounts::StagesController < Api::V1::Accounts::BaseController
   end
 
   def update
+    # O nested attributes só atualiza a automação existente; sem registro,
+    # criamos um em branco para o update preencher.
+    if params[:stage]&.dig(:stage_automation_attributes).present? && @stage.stage_automation.nil?
+      @stage.build_stage_automation
+    end
     @stage.update!(permitted_params)
   end
 
@@ -30,6 +35,12 @@ class Api::V1::Accounts::StagesController < Api::V1::Accounts::BaseController
   end
 
   def permitted_params
-    params.require(:stage).permit(:name, :position, :pipeline_id)
+    params.require(:stage).permit(
+      :name, :position, :pipeline_id,
+      stage_automation_attributes: %i[
+        move_enabled move_message reminder_enabled
+        reminder_interval_value reminder_interval_unit reminder_message
+      ]
+    )
   end
 end

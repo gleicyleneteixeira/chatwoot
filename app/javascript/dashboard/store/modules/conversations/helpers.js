@@ -87,9 +87,15 @@ export const filterByUnattended = (
   shouldFilter,
   conversationType,
   firstReplyOn,
-  waitingSince
+  waitingSince,
+  assigneeType
 ) => {
-  return conversationType === 'unattended'
+  // A aba "Não atendida" (assigneeType 'waiting') é o atalho da visão
+  // "Não Atendidas": vale a mesma regra — sem primeira resposta, ou
+  // aguardando desde a última mensagem do contato.
+  const isUnattended =
+    conversationType === 'unattended' || assigneeType === 'waiting';
+  return isUnattended
     ? (!firstReplyOn || !!waitingSince) && shouldFilter
     : shouldFilter;
 };
@@ -159,7 +165,8 @@ export const applyPageFilters = (conversation, filters) => {
     shouldFilter,
     conversationType,
     firstReplyOn,
-    waitingSince
+    waitingSince,
+    assigneeType
   );
   shouldFilter = filterByInternal(shouldFilter, conversationType, conversation);
   shouldFilter = filterByGroups(shouldFilter, assigneeType, conversation);

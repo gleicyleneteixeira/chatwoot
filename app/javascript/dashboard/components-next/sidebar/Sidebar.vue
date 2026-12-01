@@ -584,6 +584,12 @@ const menuItems = computed(() => {
           to: accountScopedRoute('kanban_dashboard'),
           activeOn: ['kanban_dashboard'],
         },
+        {
+          name: 'Schedules',
+          label: t('KANBAN.SCHEDULES'),
+          to: accountScopedRoute('kanban_schedules'),
+          activeOn: ['kanban_schedules'],
+        },
       ],
     },
     {

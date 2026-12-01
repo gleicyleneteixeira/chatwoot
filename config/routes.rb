@@ -138,13 +138,21 @@ Rails.application.routes.draw do
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
           resources :pipelines, only: [:index, :show, :create, :update, :destroy]
           resources :stages, only: [:index, :show, :create, :update, :destroy]
+          resources :deal_custom_field_definitions, only: [:index, :show, :create, :update, :destroy]
+          resources :schedules, only: [:index]
           resources :deals, only: [:index, :show, :create, :update, :destroy] do
+            collection do
+              get :export
+              get :import_template
+              post :import
+            end
             member do
               post :mark_as_won
               post :mark_as_lost
             end
             scope module: :deals do
               resources :events, only: [:index, :show, :create, :update, :destroy]
+              resources :notes, only: [:index, :show, :create, :update, :destroy]
             end
           end
           resources :scheduled_messages, only: [:index, :create, :update, :destroy]

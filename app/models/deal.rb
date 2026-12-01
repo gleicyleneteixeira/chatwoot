@@ -37,6 +37,7 @@ class Deal < ApplicationRecord
   belongs_to :creator, class_name: 'User', optional: true
   belongs_to :assignee, class_name: 'User', optional: true
   has_many :events, dependent: :destroy
+  has_many :deal_notes, dependent: :destroy
 
   enum status: { open: 0, won: 1, lost: 2 }
   enum priority_level: { none: 0, low: 1, medium: 2, high: 3 }, _prefix: true
@@ -52,6 +53,7 @@ class Deal < ApplicationRecord
   before_validation :assign_position, on: :create
   before_save :track_status_change
   after_update_commit :record_history_event, if: :saved_change_to_stage_id_or_status?
+  after_update_commit :trigger_stage_automation, if: :saved_change_to_stage_id?
 
   scope :ordered, -> { order(:position) }
 
@@ -114,14 +116,29 @@ class Deal < ApplicationRecord
     saved_change_to_stage_id? || saved_change_to_status?
   end
 
+  # A automação nunca pode quebrar a movimentação: o sender engole os erros
+  # e retorna false, então aqui só disparamos.
+  def trigger_stage_automation
+    Kanban::StageAutomationSender.new(self).send_move_message
+  end
+
   def record_history_event
     kind = if saved_change_to_status?
              { 'won' => 'deal_won', 'lost' => 'deal_lost', 'open' => 'deal_reopened' }[status]
            else
              'deal_stage_change'
            end
+    from_stage_id = saved_change_to_stage_id&.first
+    from_stage = from_stage_id && Stage.find_by(id: from_stage_id)
     title = if saved_change_to_status?
               I18n.t("deals.history.status_#{status}", default: "Deal #{status}")
+            elsif from_stage
+              I18n.t(
+                'deals.history.stage_change_from_to',
+                from: from_stage.name,
+                to: stage.name,
+                default: "Moved from #{from_stage.name} to #{stage.name}"
+              )
             else
               I18n.t('deals.history.stage_change', stage: stage.name, default: "Moved to #{stage.name}")
             end
