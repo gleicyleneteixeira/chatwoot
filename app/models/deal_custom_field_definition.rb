@@ -23,10 +23,10 @@ class DealCustomFieldDefinition < ApplicationRecord
   belongs_to :account
   belongs_to :pipeline
 
-  enum field_type: { text: 0, number: 1, currency: 2, date: 3, select: 4 }
+  enum field_type: { text: 0, number: 1, currency: 2, date: 3, select: 4 }, _suffix: true
 
   validates :name, presence: true, uniqueness: { scope: :pipeline_id }
-  validates :options, presence: true, if: :select?
+  validates :options, presence: true, if: :select_field_type?
   validate :pipeline_belongs_to_account
 
   before_validation :assign_position, on: :create
