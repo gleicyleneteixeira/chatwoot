@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useRoute } from 'vue-router';
@@ -11,12 +11,14 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import DealsAPI from 'dashboard/api/deals';
 import KanbanBoard from '../components/KanbanBoard.vue';
 import DealList from '../components/DealList.vue';
+import KanbanReports from '../components/KanbanReports.vue';
 import DealModal from '../components/DealModal.vue';
 import DealDrawer from '../components/DealDrawer.vue';
 import DealImportModal from '../components/DealImportModal.vue';
 import PipelineModal from '../components/PipelineModal.vue';
 import PipelineSettingsModal from '../components/PipelineSettingsModal.vue';
 import StageAutomationModal from '../components/StageAutomationModal.vue';
+import StageBulkMessageModal from '../components/StageBulkMessageModal.vue';
 
 const { t } = useI18n();
 const store = useStore();
@@ -59,10 +61,158 @@ const dealsByStage = stageId =>
 // filtro de status feito na tela (o quadro já carrega o funil inteiro).
 const view = ref('kanban');
 const statusFilter = ref('');
+const allDeals = computed(() =>
+  stages.value.flatMap(stage => dealsByStage(stage.id))
+);
+
+// Filtro por campo: a usuária escolhe o campo (valor, status, prioridade,
+// responsável, contato, data de criação ou um campo personalizado) e o
+// valor; o quadro e a lista mostram só os negócios que batem. Tudo é
+// filtrado na tela, sem nova busca no servidor.
+const agents = useMapGetter('agents/getAgents');
+const filterField = ref('');
+const filterValue = ref('');
+
+const filterFields = computed(() => {
+  const builtIn = [
+    { key: 'amount', label: t('KANBAN.AMOUNT'), type: 'currency' },
+    {
+      key: 'status',
+      label: t('KANBAN.STATUS'),
+      type: 'select',
+      options: [
+        { value: 'open', label: t('KANBAN.STATUS_OPEN') },
+        { value: 'won', label: t('KANBAN.STATUS_WON') },
+        { value: 'lost', label: t('KANBAN.STATUS_LOST') },
+      ],
+    },
+    {
+      key: 'priority',
+      label: t('KANBAN.PRIORITY'),
+      type: 'select',
+      options: [
+        { value: 'none', label: t('KANBAN.PRIORITY_NONE') },
+        { value: 'low', label: t('KANBAN.PRIORITY_LOW') },
+        { value: 'medium', label: t('KANBAN.PRIORITY_MEDIUM') },
+        { value: 'high', label: t('KANBAN.PRIORITY_HIGH') },
+      ],
+    },
+    {
+      key: 'assignee',
+      label: t('KANBAN.ASSIGNEE'),
+      type: 'select',
+      options: [
+        { value: 'none', label: t('KANBAN.ASSIGNEE_NONE') },
+        ...(agents.value || []).map(agent => ({
+          value: String(agent.id),
+          label: agent.name,
+        })),
+      ],
+    },
+    { key: 'contact', label: t('KANBAN.CONTACT'), type: 'text' },
+    { key: 'created_at', label: t('KANBAN.CREATED_AT'), type: 'date' },
+  ];
+  const custom = customFieldDefinitions.value.map(definition => ({
+    key: `custom:${definition.id}`,
+    label: definition.name,
+    type: definition.field_type,
+    options: (definition.options || []).map(option => ({
+      value: option,
+      label: option,
+    })),
+  }));
+  return [...builtIn, ...custom];
+});
+
+const selectedFilterField = computed(
+  () => filterFields.value.find(field => field.key === filterField.value) || null
+);
+
+// Aceita "171,86", "1.234,56" e "29.90" (mesma regra da importação de CSV).
+const parseBRL = value => {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return value;
+  const text = String(value).replace(/[^\d.,-]/g, '').trim();
+  if (!text) return null;
+  const normalized = text.includes(',')
+    ? text.replace(/\./g, '').replace(',', '.')
+    : text;
+  const parsed = Number.parseFloat(normalized);
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+const localDateString = value => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+  return date.toLocaleDateString('en-CA');
+};
+
+const matchesFilter = deal => {
+  if (!filterField.value || !filterValue.value) return true;
+  const field = selectedFilterField.value;
+  if (!field) return true;
+  const query = filterValue.value.trim();
+  if (field.key === 'amount') {
+    const wanted = parseBRL(query);
+    return wanted !== null && Math.round(wanted * 100) === (deal.amount_in_cents || 0);
+  }
+  if (field.key === 'status') return deal.status === query;
+  if (field.key === 'priority') return deal.priority_level === query;
+  if (field.key === 'assignee') {
+    return query === 'none'
+      ? !deal.assignee_id
+      : String(deal.assignee_id) === query;
+  }
+  if (field.key === 'contact') {
+    return (deal.contact?.name || '').toLowerCase().includes(query.toLowerCase());
+  }
+  if (field.key === 'created_at') {
+    return localDateString(deal.created_at) === query;
+  }
+  const raw = deal.custom_attributes?.[field.key.replace('custom:', '')];
+  if (raw === '' || raw === null || raw === undefined) return false;
+  if (field.type === 'number' || field.type === 'currency') {
+    const wanted = parseBRL(query);
+    const actual = parseBRL(raw);
+    return (
+      wanted !== null &&
+      actual !== null &&
+      Math.round(wanted * 100) === Math.round(actual * 100)
+    );
+  }
+  if (field.type === 'select') return String(raw) === query;
+  if (field.type === 'date') return String(raw).slice(0, 10) === query;
+  return String(raw).toLowerCase().includes(query.toLowerCase());
+};
+
+const filteredDealsByStage = stageId =>
+  dealsByStage(stageId).filter(matchesFilter);
+
+const filteredCount = computed(() => {
+  if (!filterField.value || !filterValue.value) return null;
+  return allDeals.value.filter(matchesFilter).length;
+});
+
+const clearFilter = () => {
+  filterField.value = '';
+  filterValue.value = '';
+};
+
+watch(filterField, () => {
+  filterValue.value = '';
+});
+
+watch(selectedPipelineId, () => {
+  clearFilter();
+});
+
 const listDeals = computed(() => {
-  const all = stages.value.flatMap(stage => dealsByStage(stage.id));
-  if (!statusFilter.value) return all;
-  return all.filter(deal => deal.status === statusFilter.value);
+  let all = allDeals.value;
+  if (statusFilter.value) {
+    all = all.filter(deal => deal.status === statusFilter.value);
+  }
+  return all.filter(matchesFilter);
 });
 
 const viewButtonClass = target =>
@@ -80,6 +230,8 @@ const showSettingsModal = ref(false);
 const settingsInitialSection = ref('general');
 const showStageAutomationModal = ref(false);
 const automationStage = ref(null);
+const showStageBulkMessageModal = ref(false);
+const bulkMessageStage = ref(null);
 const prefilledContactId = ref(null);
 const prefilledConversationId = ref(null);
 const confirmDialogRef = ref(null);
@@ -93,6 +245,7 @@ const loadBoard = async pipelineId => {
 };
 
 const init = async () => {
+  if (!agents.value?.length) store.dispatch('agents/get');
   const loaded = await store.dispatch('kanban/getPipelines');
   const firstPipeline = loaded[0];
   if (!firstPipeline) return;
@@ -198,6 +351,7 @@ const onConfirmDialog = async () => {
   if (!action) return;
   try {
     await action();
+    confirmDialogRef.value?.close?.();
     await store.dispatch('kanban/getPipelines');
     await loadBoard(selectedPipelineId.value);
   } catch (error) {
@@ -217,18 +371,6 @@ const onRequestDelete = dealId => {
     description: t('KANBAN.DELETE_DEAL_CONFIRM'),
     action: () => store.dispatch('kanban/deleteDeal', dealId),
   });
-};
-
-const onAddStage = async name => {
-  try {
-    await store.dispatch('kanban/createStage', {
-      pipeline_id: selectedPipelineId.value,
-      name,
-    });
-    await store.dispatch('kanban/getPipelines');
-  } catch (error) {
-    useAlert(t('KANBAN.API.ERROR'));
-  }
 };
 
 const onRenameStage = async ({ id, name }) => {
@@ -274,6 +416,16 @@ const onStageAutomationSaved = async () => {
   await store.dispatch('kanban/getPipelines');
 };
 
+const openStageBulkMessage = stage => {
+  bulkMessageStage.value = stage;
+  showStageBulkMessageModal.value = true;
+};
+
+const onStageBulkMessageSent = () => {
+  showStageBulkMessageModal.value = false;
+  bulkMessageStage.value = null;
+};
+
 // Exporta pelo backend para trazer todos os negócios do funil, não só os
 // carregados na tela. O nome do arquivo vem do servidor.
 const downloadBlob = (blob, filename) => {
@@ -307,10 +459,24 @@ const onDealsImported = async () => {
 
 <template>
   <div class="flex h-full flex-col gap-4 overflow-hidden p-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-xl font-semibold text-slate-900 dark:text-white">
+    <div class="flex flex-wrap items-center gap-2">
+      <h1 class="mr-1 text-xl font-semibold text-slate-900 dark:text-white">
         {{ t('KANBAN.TITLE') }}
       </h1>
+      <select
+        v-if="pipelines.length > 0"
+        v-model="selectedPipelineId"
+        class="w-44 shrink-0 rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        @change="loadBoard(selectedPipelineId)"
+      >
+        <option
+          v-for="pipeline in pipelines"
+          :key="pipeline.id"
+          :value="pipeline.id"
+        >
+          {{ pipeline.name }}
+        </option>
+      </select>
       <div class="flex flex-wrap items-center gap-2">
         <div
           v-if="selectedPipelineId"
@@ -329,6 +495,13 @@ const onDealsImported = async () => {
             @click="view = 'list'"
           >
             {{ t('KANBAN.VIEW_LIST') }}
+          </button>
+          <button
+            type="button"
+            :class="viewButtonClass('reports')"
+            @click="view = 'reports'"
+          >
+            {{ t('KANBAN.VIEW_REPORTS') }}
           </button>
         </div>
         <select
@@ -357,20 +530,6 @@ const onDealsImported = async () => {
         >
           {{ t('KANBAN.IMPORT_CSV') }}
         </button>
-        <select
-          v-if="pipelines.length > 0"
-          v-model="selectedPipelineId"
-          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-          @change="loadBoard(selectedPipelineId)"
-        >
-          <option
-            v-for="pipeline in pipelines"
-            :key="pipeline.id"
-            :value="pipeline.id"
-          >
-            {{ pipeline.name }}
-          </option>
-        </select>
         <button
           v-if="isAdministrator && selectedPipelineId"
           type="button"
@@ -406,6 +565,68 @@ const onDealsImported = async () => {
       </div>
     </div>
     <div
+      v-if="selectedPipelineId && view !== 'reports'"
+      class="flex flex-wrap items-center gap-2"
+    >
+      <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
+        {{ t('KANBAN.FILTER_BY') }}
+      </span>
+      <select
+        v-model="filterField"
+        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+      >
+        <option value="">{{ t('KANBAN.FILTER_CHOOSE_FIELD') }}</option>
+        <option
+          v-for="field in filterFields"
+          :key="field.key"
+          :value="field.key"
+        >
+          {{ field.label }}
+        </option>
+      </select>
+      <select
+        v-if="selectedFilterField?.type === 'select'"
+        v-model="filterValue"
+        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+      >
+        <option value="">{{ t('KANBAN.FILTER_CHOOSE_VALUE') }}</option>
+        <option
+          v-for="option in selectedFilterField.options"
+          :key="option.value"
+          :value="option.value"
+        >
+          {{ option.label }}
+        </option>
+      </select>
+      <input
+        v-else-if="selectedFilterField?.type === 'date'"
+        v-model="filterValue"
+        type="date"
+        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+      />
+      <input
+        v-else-if="selectedFilterField"
+        v-model="filterValue"
+        type="text"
+        :placeholder="t('KANBAN.FILTER_VALUE_PLACEHOLDER')"
+        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+      />
+      <button
+        v-if="filterField"
+        type="button"
+        class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        @click="clearFilter"
+      >
+        {{ t('KANBAN.FILTER_CLEAR') }}
+      </button>
+      <span
+        v-if="filteredCount !== null"
+        class="text-sm text-slate-500 dark:text-slate-400"
+      >
+        {{ t('KANBAN.FILTER_COUNT', { count: filteredCount }) }}
+      </span>
+    </div>
+    <div
       v-if="uiFlags.isFetching || uiFlags.isFetchingBoard"
       class="flex flex-1 items-center justify-center"
     >
@@ -436,10 +657,15 @@ const onDealsImported = async () => {
       :stages="stages"
       @select-deal="openDeal"
     />
+    <KanbanReports
+      v-else-if="view === 'reports'"
+      :deals="allDeals"
+      :stages="stages"
+    />
     <KanbanBoard
       v-else
       :stages="stages"
-      :deals-by-stage="dealsByStage"
+      :deals-by-stage="filteredDealsByStage"
       :card-display="cardDisplay"
       :custom-field-definitions="customFieldDefinitions"
       @move-deal="onMoveDeal"
@@ -448,11 +674,11 @@ const onDealsImported = async () => {
       @mark-as-won="onMarkAsWon"
       @request-lost="onRequestLost"
       @request-delete="onRequestDelete"
-      @add-stage="onAddStage"
       @rename-stage="onRenameStage"
       @delete-stage="onDeleteStage"
       @open-stage-automation="openStageAutomation"
       @toggle-stage-automation="onToggleStageAutomation"
+      @open-stage-bulk-message="openStageBulkMessage"
     />
     <Dialog
       ref="confirmDialogRef"
@@ -508,6 +734,13 @@ const onDealsImported = async () => {
       :custom-field-definitions="customFieldDefinitions"
       @close="showStageAutomationModal = false"
       @saved="onStageAutomationSaved"
+    />
+    <StageBulkMessageModal
+      v-if="showStageBulkMessageModal && bulkMessageStage"
+      :stage="bulkMessageStage"
+      :custom-field-definitions="customFieldDefinitions"
+      @close="showStageBulkMessageModal = false"
+      @sent="onStageBulkMessageSent"
     />
   </div>
 </template>

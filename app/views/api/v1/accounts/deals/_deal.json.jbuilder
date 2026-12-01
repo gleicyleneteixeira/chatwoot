@@ -8,6 +8,8 @@ json.custom_attributes deal.custom_attributes
 json.lost_reason deal.lost_reason
 json.won_at deal.won_at
 json.lost_at deal.lost_at
+json.expected_close_at deal.expected_close_at
+json.last_stage_change_at deal.last_stage_change_at
 json.pipeline_id deal.pipeline_id
 json.stage_id deal.stage_id
 json.contact_id deal.contact_id
@@ -26,6 +28,8 @@ if deal.conversation.present?
   json.conversation do
     json.id deal.conversation.id
     json.display_id deal.conversation.display_id
+    json.channel_type deal.conversation.inbox.channel_type
+    json.medium deal.conversation.inbox.channel.try(:medium)
   end
 end
 if deal.creator.present?

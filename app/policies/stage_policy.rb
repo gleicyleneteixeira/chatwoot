@@ -15,6 +15,10 @@ class StagePolicy < ApplicationPolicy
     @account_user.administrator?
   end
 
+  def bulk_message?
+    @account_user.administrator?
+  end
+
   def destroy?
     @account_user.administrator?
   end

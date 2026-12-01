@@ -256,6 +256,20 @@ export const actions = {
     }
   },
 
+  // Disparo em massa para a coluna inteira: a resposta traz quantos
+  // negócios abertos com conversa vão receber a mensagem.
+  sendStageBulkMessage: async function sendStageBulkMessage(
+    _context,
+    { id, message }
+  ) {
+    try {
+      const response = await StagesAPI.bulkMessage(id, message);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
   createDeal: async function createDeal({ commit }, dealObj) {
     commit(types.SET_KANBAN_UI_FLAG, { isCreating: true });
     try {

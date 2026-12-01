@@ -29,6 +29,21 @@ module Kanban
       end
     end
 
+    # Disparo em massa para a coluna inteira: a mesma mensagem para os
+    # contatos de todos os negócios abertos da etapa. Quem envia é o
+    # usuário que disparou (sender); sem ele, cai no responsável do negócio,
+    # como nas outras automações.
+    def send_bulk_message(message, sender: nil)
+      return false unless @deal.open? && message.present?
+      return false if @deal.conversation.blank?
+
+      send_message(
+        message, 'notification_bulk', sender: sender,
+        title: I18n.t('deals.history.notification_bulk', stage: @deal.stage.name,
+                      default: "Bulk message sent in #{@deal.stage.name}")
+      )
+    end
+
     # Envio de mensagem agendado numa tarefa do negócio (frente 7): a
     # mensagem já vem escrita na tarefa; ao enviar, a tarefa é marcada
     # como concluída e o envio fica no histórico do negócio.
@@ -50,12 +65,12 @@ module Kanban
 
     private
 
-    def send_message(template, kind, title: nil)
+    def send_message(template, kind, title: nil, sender: nil)
       rendered = StageMessageRenderer.render(template, @deal)
       return false if rendered.blank?
 
       Messages::MessageBuilder.new(
-        @deal.assignee, @deal.conversation,
+        sender || @deal.assignee, @deal.conversation,
         content: rendered,
         private: false,
         content_attributes: { kanban_stage_automation: true, notification_kind: kind }

@@ -114,7 +114,10 @@ const requestConfirm = (action, title, description, buttonLabel) => {
 const onConfirmDialog = async () => {
   const action = confirmAction.value;
   confirmAction.value = null;
-  if (action) await action();
+  if (action) {
+    await action();
+    confirmDialogRef.value?.close?.();
+  }
 };
 
 const markTaskDone = async task => {
