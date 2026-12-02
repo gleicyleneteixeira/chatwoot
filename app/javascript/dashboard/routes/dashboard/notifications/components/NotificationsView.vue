@@ -15,9 +15,16 @@ export default {
     ...mapGetters({
       accountId: 'getCurrentAccountId',
       meta: 'notifications/getMeta',
-      records: 'notifications/getNotifications',
       uiFlags: 'notifications/getUIFlags',
     }),
+    // A lista de notificações só mostra o que ainda não foi lido. Ao ler
+    // (ou marcar como lida) a notificação some da lista na mesma hora, sem
+    // precisar recarregar a página.
+    records() {
+      return this.$store.getters[
+        'notifications/getNotifications'
+      ].filter(notification => !notification.read_at);
+    },
   },
   mounted() {
     this.$store.dispatch('notifications/get', { page: 1 });
