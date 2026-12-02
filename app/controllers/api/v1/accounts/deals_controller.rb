@@ -69,7 +69,7 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   # Mesmos filtros da listagem; a exportação usa o mesmo escopo para trazer
   # todos os negócios do funil, não só os carregados na tela.
   def deals_scope
-    deals = Current.account.deals.includes(:contact, :stage, :pipeline, conversation: { inbox: :channel }, :creator, :assignee, :events)
+    deals = Current.account.deals.includes(:contact, :stage, :pipeline, :creator, :assignee, :events, conversation: { inbox: :channel })
     deals = deals.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
     deals = deals.where(stage_id: params[:stage_id]) if params[:stage_id].present?
     deals = deals.where(status: params[:status]) if params[:status].present?
