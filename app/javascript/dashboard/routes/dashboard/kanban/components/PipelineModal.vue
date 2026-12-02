@@ -40,7 +40,12 @@ const save = async () => {
     emit('saved', pipeline);
     dialogRef.value?.close?.();
   } catch (error) {
-    useAlert(t('KANBAN.API.ERROR'));
+    const message = error?.message || '';
+    useAlert(
+      message.includes('has already been taken')
+        ? t('KANBAN.API.PIPELINE_NAME_TAKEN')
+        : message || t('KANBAN.API.ERROR')
+    );
   } finally {
     isSaving.value = false;
   }
