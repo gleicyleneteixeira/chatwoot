@@ -34,7 +34,7 @@ class NotificationFinder
     find_all_notifications
     filter_snoozed_notifications
     filter_read_notifications
-    filter_last_message_incoming
+    filter_unanswered_conversations
   end
 
   def find_all_notifications
@@ -49,29 +49,19 @@ class NotificationFinder
     @notifications = @notifications.where(read_at: nil) unless type_included?('read')
   end
 
-  # Na aba de notificações só fica o que ainda espera resposta: a última
-  # mensagem real da conversa precisa ser de entrada (recebida). Se o agente já
-  # respondeu, não há mais nada pendente ali e a notificação some da lista.
-  # "Mensagem real" é entrada, saída ou template, sem nota privada e sem
-  # mensagem de atividade (troca de responsável, de status etc.): uma atividade
-  # não é resposta, então não pode esconder a notificação. Sem nenhuma mensagem
-  # real ainda, a notificação continua visível.
-  def filter_last_message_incoming
-    real_message_types = [
-      Message.message_types[:incoming],
-      Message.message_types[:outgoing],
-      Message.message_types[:template]
-    ].join(', ')
-    answered_message_types = [
-      Message.message_types[:outgoing],
-      Message.message_types[:template]
-    ].join(', ')
+  # Na aba de notificações só fica o que ainda espera resposta. Usa o
+  # waiting_since da conversa — o mesmo critério da aba "Não atendidas":
+  # preenchido enquanto aguarda resposta humana (e na criação da conversa),
+  # limpo quando o agente responde ou resolve. Antes era uma varredura na
+  # tabela de mensagens para achar a última mensagem real de cada conversa,
+  # que deixava a lista lenta e muitas vezes vazia (tempo esgotado).
+  # Toda notificação tem uma conversa como ator principal
+  # (Notification::PRIMARY_ACTORS = ['Conversation']). O waiting_since tem
+  # índice próprio, então a checagem é rápida.
+  def filter_unanswered_conversations
     @notifications = @notifications.where(
-      "NOT EXISTS (SELECT 1 FROM messages WHERE messages.conversation_id = notifications.primary_actor_id " \
-      "AND messages.message_type IN (#{answered_message_types}) " \
-      "AND messages.private = false " \
-      "AND messages.id = (SELECT MAX(m2.id) FROM messages m2 WHERE m2.conversation_id = messages.conversation_id " \
-      "AND m2.message_type IN (#{real_message_types}) AND m2.private = false))"
+      'EXISTS (SELECT 1 FROM conversations WHERE conversations.id = notifications.primary_actor_id ' \
+      'AND conversations.waiting_since IS NOT NULL)'
     )
   end
 
