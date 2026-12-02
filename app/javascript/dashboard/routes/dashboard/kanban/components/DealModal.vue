@@ -164,13 +164,14 @@ const save = async () => {
     ref="dialogRef"
     type="edit"
     width="2xl"
+    :overflow-y-auto="true"
     :title="t('KANBAN.NEW_DEAL')"
     :confirm-button-label="t('KANBAN.SAVE')"
     :is-loading="isSaving"
     @confirm="save"
     @close="$emit('close')"
   >
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-4 max-h-[70dvh] overflow-y-auto pr-1">
       <Input
         v-model="form.name"
         :label="t('KANBAN.DEAL_NAME')"

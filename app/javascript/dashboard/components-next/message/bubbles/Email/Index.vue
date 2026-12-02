@@ -152,7 +152,7 @@ const handleSeeOriginal = () => {
           <Letter
             v-if="showQuotedMessage"
             :key="`letter-quoted-${translationKeySuffix}`"
-            class-name="prose prose-bubble !max-w-none letter-render"
+            class-name="prose prose-bubble dark:prose-invert !max-w-none letter-render"
             :allowed-css-properties="[
               ...allowedCssProperties,
               'transform',
@@ -164,7 +164,7 @@ const handleSeeOriginal = () => {
           <Letter
             v-else
             :key="`letter-unquoted-${translationKeySuffix}`"
-            class-name="prose prose-bubble !max-w-none letter-render"
+            class-name="prose prose-bubble dark:prose-invert !max-w-none letter-render"
             :html="unquotedHTML"
             :allowed-css-properties="[
               ...allowedCssProperties,
