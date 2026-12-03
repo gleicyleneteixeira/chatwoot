@@ -222,6 +222,8 @@ const confirmRenameStage = stage => {
         group="kanban"
         item-key="id"
         tag="div"
+        :delay="200"
+        :delay-on-touch-only="true"
         class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto"
         @change="onListChange(stage.id, $event)"
       >
