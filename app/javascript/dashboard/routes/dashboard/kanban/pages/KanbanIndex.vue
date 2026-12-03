@@ -61,6 +61,7 @@ const dealsByStage = stageId =>
 // filtro de status feito na tela (o quadro já carrega o funil inteiro).
 const view = ref('kanban');
 const statusFilter = ref('');
+const periodFilter = ref('');
 const allDeals = computed(() =>
   stages.value.flatMap(stage => dealsByStage(stage.id))
 );
@@ -148,6 +149,44 @@ const localDateString = value => {
   return date.toLocaleDateString('en-CA');
 };
 
+// Filtro por período (Hoje, Esta semana, Este mês, Este trimestre ou todo
+// o período). A data usada é a do ganho (won_at), da perda (lost_at) ou da
+// criação (created_at) para negócios abertos — assim "ganhos esta semana"
+// mostra o que foi ganho nesta semana, não o que foi criado nela.
+const periodStart = period => {
+  const now = new Date();
+  if (period === 'today') {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  if (period === 'week') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const daysSinceMonday = (start.getDay() + 6) % 7;
+    start.setDate(start.getDate() - daysSinceMonday);
+    return start;
+  }
+  if (period === 'month') {
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  if (period === 'quarter') {
+    return new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+  }
+  return null;
+};
+
+const matchesPeriod = deal => {
+  if (!periodFilter.value) return true;
+  const start = periodStart(periodFilter.value);
+  if (!start) return true;
+  const refDate =
+    deal.status === 'won'
+      ? deal.won_at
+      : deal.status === 'lost'
+        ? deal.lost_at
+        : deal.created_at;
+  if (!refDate) return false;
+  return new Date(refDate) >= start;
+};
+
 const matchesFilter = deal => {
   if (!filterField.value || !filterValue.value) return true;
   const field = selectedFilterField.value;
@@ -187,7 +226,12 @@ const matchesFilter = deal => {
 };
 
 const filteredDealsByStage = stageId =>
-  dealsByStage(stageId).filter(matchesFilter);
+  dealsByStage(stageId).filter(
+    deal =>
+      matchesFilter(deal) &&
+      matchesPeriod(deal) &&
+      (!statusFilter.value || deal.status === statusFilter.value)
+  );
 
 const filteredCount = computed(() => {
   if (!filterField.value || !filterValue.value) return null;
@@ -205,6 +249,8 @@ watch(filterField, () => {
 
 watch(selectedPipelineId, () => {
   clearFilter();
+  statusFilter.value = '';
+  periodFilter.value = '';
 });
 
 const listDeals = computed(() => {
@@ -212,7 +258,7 @@ const listDeals = computed(() => {
   if (statusFilter.value) {
     all = all.filter(deal => deal.status === statusFilter.value);
   }
-  return all.filter(matchesFilter);
+  return all.filter(deal => matchesFilter(deal) && matchesPeriod(deal));
 });
 
 const viewButtonClass = target =>
@@ -517,7 +563,7 @@ const onDealsImported = async () => {
           </button>
         </div>
         <select
-          v-if="view === 'list' && selectedPipelineId"
+          v-if="view !== 'reports' && selectedPipelineId"
           v-model="statusFilter"
           class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
         >
@@ -525,6 +571,17 @@ const onDealsImported = async () => {
           <option value="open">{{ t('KANBAN.STATUS_OPEN') }}</option>
           <option value="won">{{ t('KANBAN.STATUS_WON') }}</option>
           <option value="lost">{{ t('KANBAN.STATUS_LOST') }}</option>
+        </select>
+        <select
+          v-if="view !== 'reports' && selectedPipelineId"
+          v-model="periodFilter"
+          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        >
+          <option value="">{{ t('KANBAN.PERIOD_ALL') }}</option>
+          <option value="today">{{ t('KANBAN.PERIOD_TODAY') }}</option>
+          <option value="week">{{ t('KANBAN.PERIOD_WEEK') }}</option>
+          <option value="month">{{ t('KANBAN.PERIOD_MONTH') }}</option>
+          <option value="quarter">{{ t('KANBAN.PERIOD_QUARTER') }}</option>
         </select>
         <button
           v-if="selectedPipelineId"

@@ -211,6 +211,18 @@ const handleSeeOriginal = () => {
 </template>
 
 <style lang="scss">
+// Alguns e-mails fixam cor escura no texto (style="color:#000") e o estilo
+// embutido vence o dark:prose-invert, então eles continuam ilegíveis no
+// modo escuro. No modo escuro, força o conteúdo do e-mail a herdar a cor
+// clara do balão e o fundo a ficar transparente. Fica antes da regra do
+// gmail_drive_chip de propósito: para aqueles chips, a regra deles (que
+// vem depois, com a mesma especificidade) continua valendo.
+.dark .letter-render,
+.dark .letter-render * {
+  color: inherit !important;
+  background-color: transparent !important;
+}
+
 // Tailwind resets break the rendering of google drive link in Gmail messages
 // This fixes it using https://developer.mozilla.org/en-US/docs/Web/CSS/Attribute_selectors
 
