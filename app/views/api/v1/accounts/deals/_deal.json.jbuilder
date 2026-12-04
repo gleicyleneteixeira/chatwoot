@@ -18,18 +18,20 @@ json.creator_id deal.creator_id
 json.assignee_id deal.assignee_id
 json.created_at deal.created_at
 json.updated_at deal.updated_at
-json.contact do
-  json.id deal.contact.id
-  json.name deal.contact.name
-  json.email deal.contact.email
-  json.phone_number deal.contact.phone_number
+if deal.contact.present?
+  json.contact do
+    json.id deal.contact.id
+    json.name deal.contact.name
+    json.email deal.contact.email
+    json.phone_number deal.contact.phone_number
+  end
 end
 if deal.conversation.present?
   json.conversation do
     json.id deal.conversation.id
     json.display_id deal.conversation.display_id
-    json.channel_type deal.conversation.inbox.channel_type
-    json.medium deal.conversation.inbox.channel.try(:medium)
+    json.channel_type deal.conversation.inbox&.channel_type
+    json.medium deal.conversation.inbox&.channel.try(:medium)
   end
 end
 if deal.creator.present?

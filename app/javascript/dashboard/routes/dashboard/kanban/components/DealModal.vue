@@ -74,6 +74,7 @@ onMounted(async () => {
       if (contact?.name) {
         contactQuery.value = contact.name;
         selectedContactName.value = contact.name;
+        fillNameFromContact(contact.name);
       }
     } catch (error) {
       // Ignore error; the user can search for the contact manually
@@ -102,7 +103,18 @@ watch(contactQuery, value => {
   }
 });
 
+// O nome do negócio já vem com o nome do contato para ganhar tempo; o
+// usuário pode apagar ou editar. Só preenche quando o campo está vazio
+// ou ainda tem o nome do contato anterior (ou seja, não foi editado).
+const fillNameFromContact = contactName => {
+  const currentName = form.value.name.trim();
+  if (!currentName || currentName === selectedContactName.value) {
+    form.value.name = contactName;
+  }
+};
+
 const selectContact = contact => {
+  fillNameFromContact(contact.name);
   form.value.contact_id = contact.id;
   contactQuery.value = contact.name;
   selectedContactName.value = contact.name;
