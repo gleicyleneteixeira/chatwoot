@@ -24,6 +24,7 @@ import inbox from './inbox.json';
 import inboxMgmt from './inboxMgmt.json';
 import integrationApps from './integrationApps.json';
 import integrations from './integrations.json';
+import aiHub from './aiHub.json';
 import kanban from './kanban.json';
 import labelsMgmt from './labelsMgmt.json';
 import login from './login.json';
@@ -72,6 +73,7 @@ export default {
   ...inboxMgmt,
   ...integrationApps,
   ...integrations,
+  ...aiHub,
   ...kanban,
   ...labelsMgmt,
   ...login,

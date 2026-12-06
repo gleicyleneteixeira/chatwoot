@@ -5,6 +5,7 @@ import IntegrationHooks from './IntegrationHooks.vue';
 import Index from './Index.vue';
 import Webhook from './Webhooks/Index.vue';
 import DashboardApps from './DashboardApps/Index.vue';
+import AiHubs from './AiHubs/Index.vue';
 import Slack from './Slack.vue';
 import Linear from './Linear.vue';
 import Notion from './Notion.vue';
@@ -39,6 +40,15 @@ export default {
           path: 'webhook',
           component: Webhook,
           name: 'settings_integrations_webhook',
+          meta: {
+            featureFlag: FEATURE_FLAGS.INTEGRATIONS,
+            permissions: ['administrator'],
+          },
+        },
+        {
+          path: 'ai_hubs',
+          component: AiHubs,
+          name: 'settings_integrations_ai_hubs',
           meta: {
             featureFlag: FEATURE_FLAGS.INTEGRATIONS,
             permissions: ['administrator'],

@@ -23,6 +23,12 @@ dashboard_apps:
   i18n_key: dashboard_apps
   hook_type: account
   allow_multiple_hooks: true
+ai_hubs:
+  id: ai_hubs
+  logo: ai_hub.png
+  i18n_key: ai_hub
+  hook_type: account
+  allow_multiple_hooks: false
 openai:
   id: openai
   logo: openai.png

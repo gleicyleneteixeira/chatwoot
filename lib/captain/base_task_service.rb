@@ -44,7 +44,7 @@ class Captain::BaseTaskService
     instrumentation_method = tools.any? ? :instrument_tool_session : :instrument_llm_call
 
     response = send(instrumentation_method, instrumentation_params) do
-      execute_ruby_llm_request(model: model, messages: messages, schema: schema, tools: tools)
+      execute_ruby_llm_request(model: model, messages: messages, schema: schema, tools: tools, feature: feature)
     end
 
     return response unless build_follow_up_context? && response[:message].present?
@@ -61,21 +61,39 @@ class Captain::BaseTaskService
     route[:model]
   end
 
-  def execute_ruby_llm_request(model:, messages:, schema: nil, tools: [])
+  # Ponto de plugue nº 1 do Hub de IA: a chamada vai pelo roteador, que
+  # escolhe a credencial/modelo (hub quando ativo, legado como fallback).
+  # O resto não muda: RubyLLM, chat.ask, usage, instrumentação.
+  def execute_ruby_llm_request(model:, messages:, schema: nil, tools: [], feature: nil)
     credential = llm_credential
 
-    Llm::Config.with_api_key(credential[:api_key], api_base: api_base) do |context|
-      chat = build_chat(context, model: model, messages: messages, schema: schema, tools: tools)
+    result = AiHub::Router.with_credential(
+      feature: feature, account: account, preferred_model: model,
+      legacy: legacy_credential(credential), messages: messages
+    ) do |resolution|
+      Llm::Config.with_api_key(resolution[:api_key], api_base: resolution[:api_base]) do |context|
+        chat = build_chat(context, model: resolution[:model], messages: messages, schema: schema, tools: tools)
 
-      conversation_messages = messages.reject { |m| m[:role] == 'system' }
-      return { error: 'No conversation messages provided', error_code: 400, request_messages: messages } if conversation_messages.empty?
+        conversation_messages = messages.reject { |m| m[:role] == 'system' }
+        return { error: 'No conversation messages provided', error_code: 400, request_messages: messages } if conversation_messages.empty?
 
-      add_messages_if_needed(chat, conversation_messages)
-      build_ruby_llm_response(chat.ask(conversation_messages.last[:content]), messages)
+        add_messages_if_needed(chat, conversation_messages)
+        build_ruby_llm_response(chat.ask(conversation_messages.last[:content]), messages)
+      end
     end
+
+    return { error: I18n.t('captain.api_key_missing'), error_code: 401 } if result.nil?
+
+    result
   rescue StandardError => e
     capture_llm_exception(e, credential: credential)
     { error: e.message, request_messages: messages }
+  end
+
+  def legacy_credential(credential)
+    return nil if credential.blank? || credential[:api_key].blank?
+
+    { api_key: credential[:api_key], api_base: api_base, source: credential[:source] }
   end
 
   def build_chat(context, model:, messages:, schema: nil, tools: [])
@@ -165,7 +183,7 @@ class Captain::BaseTaskService
   end
 
   def api_key_configured?
-    llm_credential.present?
+    llm_credential.present? || AiHub::Router.available?(account: account)
   end
 
   def api_key

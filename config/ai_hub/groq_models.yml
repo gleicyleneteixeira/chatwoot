@@ -1,0 +1,33 @@
+# Janela de contexto (tokens) e teto diário (tokens/dia) por modelo Groq.
+# A Groq devolve só ids em GET /v1/models — sem contexto e sem preço — então
+# esta tabela preenche o que a API não informa. Revisar manualmente quando a
+# Groq mudar a lista: modelos aposentados somem na re-descoberta e viram
+# `stale`; modelos novos sem entrada ficam com janela desconhecida (só entram
+# na rota se nenhum modelo com janela conhecida servir).
+llama-3.3-70b-versatile:
+  context_window: 131072
+  tokens_per_day: 200000
+llama-3.1-8b-instant:
+  context_window: 131072
+  tokens_per_day: 200000
+openai/gpt-oss-120b:
+  context_window: 131072
+  tokens_per_day: 200000
+openai/gpt-oss-20b:
+  context_window: 131072
+  tokens_per_day: 200000
+meta-llama/llama-4-maverick-17b-128e-instruct:
+  context_window: 131072
+  tokens_per_day: 200000
+meta-llama/llama-4-scout-17b-16e-instruct:
+  context_window: 131072
+  tokens_per_day: 200000
+moonshotai/kimi-k2-instruct:
+  context_window: 200000
+  tokens_per_day: 200000
+qwen/qwen3-32b:
+  context_window: 131072
+  tokens_per_day: 200000
+deepseek-r1-distill-llama-70b:
+  context_window: 131072
+  tokens_per_day: 200000

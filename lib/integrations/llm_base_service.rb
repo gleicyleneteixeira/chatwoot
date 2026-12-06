@@ -98,15 +98,28 @@ class Integrations::LlmBaseService
     end
   end
 
+  # Ponto de plugue nº 2 do Hub de IA: igual ao Captain v1 — a chamada vai
+  # pelo roteador; a chave do hook vira o fallback legado (fonte :hook,
+  # preservando o counts_toward_usage? = false do Captain v1).
   def execute_ruby_llm_request(parsed_body)
     messages = parsed_body['messages']
     model = parsed_body['model']
     credential = llm_credential
 
-    Llm::Config.with_api_key(credential[:api_key], api_base: api_base) do |context|
-      chat = context.chat(model: model)
-      setup_chat_with_messages(chat, messages)
+    result = AiHub::Router.with_credential(
+      feature: 'editor', account: hook.account, preferred_model: model,
+      legacy: { api_key: credential[:api_key], api_base: api_base, source: credential[:source] },
+      messages: messages
+    ) do |resolution|
+      Llm::Config.with_api_key(resolution[:api_key], api_base: resolution[:api_base]) do |context|
+        chat = context.chat(model: resolution[:model])
+        setup_chat_with_messages(chat, messages)
+      end
     end
+
+    return { error: 'No AI model available', request_messages: messages } if result.nil?
+
+    result
   rescue StandardError => e
     capture_llm_exception(e, credential: credential)
     build_error_response_from_exception(e, messages)

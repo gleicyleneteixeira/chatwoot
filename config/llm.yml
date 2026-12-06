@@ -5,6 +5,8 @@ providers:
     display_name: 'Anthropic'
   gemini:
     display_name: 'Gemini'
+  groq:
+    display_name: 'Groq'
 
 models:
   gpt-4.1:
@@ -66,6 +68,10 @@ models:
   text-embedding-3-small:
     provider: openai
     display_name: 'Text Embedding 3 Small'
+    credit_multiplier: 1
+  openai/gpt-oss-120b:
+    provider: groq
+    display_name: 'GPT-OSS 120B'
     credit_multiplier: 1
 
 features:
@@ -173,3 +179,6 @@ features:
   help_center_search:
     models: [text-embedding-3-small]
     default: text-embedding-3-small
+  campaign_variation:
+    models: [openai/gpt-oss-120b]
+    default: openai/gpt-oss-120b

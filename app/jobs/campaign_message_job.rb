@@ -13,8 +13,8 @@ class CampaignMessageJob < ApplicationJob
 
     if inbox.channel_type == 'Channel::Whatsapp' &&
        inbox.channel&.provider == 'unoapi' &&
-       Groq::TextVariationService.enabled?
-      message_content = Groq::TextVariationService.new(text: message_content).perform
+       Groq::TextVariationService.enabled?(account: campaign.account)
+      message_content = Groq::TextVariationService.new(text: message_content, account: campaign.account).perform
     end
 
     message = conversation.messages.new(

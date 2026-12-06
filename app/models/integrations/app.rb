@@ -88,6 +88,8 @@ class Integrations::App
       account.webhooks.exists?
     when 'dashboard_apps'
       account.dashboard_apps.exists?
+    when 'ai_hubs'
+      account.ai_hub_credentials.where(enabled: true).exists?
     else
       account.hooks.exists?(app_id: id)
     end

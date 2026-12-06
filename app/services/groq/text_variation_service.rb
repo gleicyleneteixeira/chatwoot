@@ -1,27 +1,47 @@
 class Groq::TextVariationService
-  attr_reader :text
+  FEATURE = 'campaign_variation'.freeze
+  LEGACY_BASE_URL = 'https://api.groq.com/openai/v1'.freeze
+  MAX_OUTPUT_TOKENS = 512
 
-  def self.enabled?
-    ENV['GROQ_API_KEY'].present?
+  # Prompt que era o default de ENV['GROQ_WHATSAPP_CAMPAIGN_PROMPT'] — agora
+  # é uma constante no serviço; o texto não muda.
+  PROMPT_TEMPLATE = <<~PROMPT
+    Você é um assistente que reescreve mensagens de campanha de WhatsApp em português brasileiro.
+    Reescreva o texto abaixo usando sinônimos e pequenas variações naturais,
+    mantendo exatamente o mesmo significado, intenção comercial, números, URLs e emojis.
+    Não traduza para outro idioma e não adicione ou remova links.
+    Responda apenas com a mensagem reescrita, sem explicações adicionais.
+
+    Texto: "{{text}}"
+  PROMPT
+
+  attr_reader :text, :account
+
+  def self.enabled?(account:)
+    AiHub::Router.available?(account: account) || ENV['GROQ_API_KEY'].present?
   end
 
-  def initialize(text:)
+  def initialize(text:, account:)
     @text = text
+    @account = account
   end
 
+  # Fail-open: qualquer erro devolve o texto original, como antes.
   def perform
-    return text unless self.class.enabled?
-
-    response = HTTParty.post(
-      "#{base_url}/chat/completions",
-      headers: request_headers,
-      body: request_body.to_json
+    result = AiHub::Router.chat(
+      feature: FEATURE, account: account,
+      messages: [{ role: 'user', content: prompt }],
+      max_output_tokens: MAX_OUTPUT_TOKENS,
+      legacy: legacy_credential
     )
 
-    return parsed_content(response) if response.success?
+    if result[:error].present?
+      Rails.logger.error "[GROQ] #{result[:error]}"
+      return text
+    end
 
-    Rails.logger.error "[GROQ] HTTP #{response.code}: #{response.body}"
-    text
+    content = result[:message].to_s.strip
+    content.present? ? content : text
   rescue StandardError => e
     Rails.logger.error "[GROQ] Exception: #{e.class} - #{e.message}"
     text
@@ -29,52 +49,16 @@ class Groq::TextVariationService
 
   private
 
-  def base_url
-    ENV.fetch('GROQ_API_BASE_URL', 'https://api.groq.com/openai/v1').sub(%r{\/$}, '')
+  def prompt
+    PROMPT_TEMPLATE.gsub('{{text}}', text.to_s)
   end
 
-  def request_headers
-    {
-      'Authorization' => "Bearer #{ENV['GROQ_API_KEY']}",
-      'Content-Type' => 'application/json'
-    }
-  end
+  # Fallback legado: a chave antiga do ENV continua valendo quando o hub
+  # não tem candidato (mesma base e mesmo modelo de antes).
+  def legacy_credential
+    key = ENV['GROQ_API_KEY'].presence
+    return nil if key.blank?
 
-  def request_body
-    prompt_template = ENV.fetch('GROQ_WHATSAPP_CAMPAIGN_PROMPT', default_prompt)
-    prompt = prompt_template.gsub('{{text}}', text.to_s)
-    model = ENV.fetch('GROQ_CHAT_MODEL', 'openai/gpt-oss-120b')
-
-    {
-      model: model,
-      messages: [
-        {
-          role: 'user',
-          content: prompt
-        }
-      ],
-      temperature: 1,
-      top_p: 1,
-      max_completion_tokens: 512,
-      stream: false
-    }
-  end
-
-  def parsed_content(response)
-    content = response['choices']&.first&.dig('message', 'content')
-    content.present? ? content.strip : text
-  end
-
-  def default_prompt
-    <<~PROMPT
-      Você é um assistente que reescreve mensagens de campanha de WhatsApp em português brasileiro.
-      Reescreva o texto abaixo usando sinônimos e pequenas variações naturais,
-      mantendo exatamente o mesmo significado, intenção comercial, números, URLs e emojis.
-      Não traduza para outro idioma e não adicione ou remova links.
-      Responda apenas com a mensagem reescrita, sem explicações adicionais.
-
-      Texto: "{{text}}"
-    PROMPT
+    { api_key: key, api_base: LEGACY_BASE_URL, source: :groq_env }
   end
 end
-
