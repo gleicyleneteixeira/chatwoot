@@ -58,22 +58,57 @@ class Api::V1::Accounts::Captain::PreferencesController < Api::V1::Accounts::Bas
     Llm::Models.feature_keys.map(&:to_sym)
   end
 
+  # Features que o Hub de IA já atende no v1 (Captain v1 + Editor). Só o
+  # dropdown delas ganha a opção "Automático (Hub)" e os modelos
+  # descobertos do hub — as demais features continuam no catálogo
+  # estático até serem plugadas (frente 6).
+  HUB_FEATURES = %w[editor label_suggestion].freeze
+
   def features_with_account_preferences
     preferences = Current.account.captain_preferences
     account_features = preferences[:features] || {}
+    hub_available = AiHub::Router.available?(account: Current.account)
+    hub_entries = hub_available ? hub_model_entries : []
 
     Llm::Models.feature_keys.index_with do |feature_key|
       config = Llm::Models.feature_config(feature_key)
       route = Llm::FeatureRouter.resolve(feature: feature_key, account: Current.account)
+      override = Current.account.captain_models&.[](feature_key)
+      hub_feature = HUB_FEATURES.include?(feature_key) && hub_entries.any?
+      hub_default = hub_feature && override.blank?
+      selected = hub_default ? AiHub::Router::HUB_AUTO_MODEL : route[:model]
       config.merge(
-        default: default_model_for(feature_key),
+        models: hub_feature ? hub_entries + config[:models] : config[:models],
+        default: hub_default ? AiHub::Router::HUB_AUTO_MODEL : default_model_for(feature_key),
         enabled: account_features[feature_key] == true,
-        model: route[:model],
-        selected: route[:model],
-        provider: route[:provider],
+        model: selected,
+        selected: selected,
+        provider: selected == AiHub::Router::HUB_AUTO_MODEL ? 'ai_hub' : route[:provider],
         source: route[:source]
       )
     end
+  end
+
+  def hub_model_entries
+    auto = {
+      id: AiHub::Router::HUB_AUTO_MODEL,
+      display_name: I18n.t('captain.hub_auto'),
+      provider: 'ai_hub',
+      coming_soon: false,
+      credit_multiplier: 0
+    }
+    discovered = AiHub::Credential.for_account(Current.account).usable.includes(:models).flat_map do |credential|
+      credential.models.usable.map do |model|
+        {
+          id: model.model_id,
+          display_name: model.display_name.presence || model.model_id,
+          provider: 'ai_hub',
+          coming_soon: false,
+          credit_multiplier: 0
+        }
+      end
+    end
+    [auto, *discovered.uniq { |entry| entry[:id] }]
   end
 
   def default_model_for(feature_key)

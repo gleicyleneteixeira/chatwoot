@@ -8,6 +8,14 @@ module Llm::FeatureRouter
       feature_key = feature.to_s
       raise UnknownFeatureError, "Unknown LLM feature: #{feature_key}" unless Llm::Models.feature?(feature_key)
 
+      # Escolha do Hub de IA: "Automático (Hub)" ou um modelo descoberto do
+      # hub. Não é um modelo do catálogo llm.yml — devolve a rota do hub com
+      # provider próprio para o roteador (e a tela) saberem que é o hub.
+      override = account&.captain_models&.[](feature_key).presence
+      if override.present? && hub_override?(account, override)
+        return { feature: feature_key, provider: 'ai_hub', model: override, source: :account_override }
+      end
+
       model = account_model_override(account, feature_key)
       source = model.present? ? :account_override : :default
       model ||= captain_v2_assistant_model(account, feature_key)
@@ -22,6 +30,14 @@ module Llm::FeatureRouter
     end
 
     private
+
+    def hub_override?(account, model)
+      return true if model == AiHub::Router::HUB_AUTO_MODEL
+      return false if account.blank?
+
+      account.ai_hub_credentials.joins(:models)
+             .where(ai_hub_models: { model_id: model, enabled: true }).exists?
+    end
 
     def account_model_override(account, feature_key)
       model = account&.captain_models&.[](feature_key).presence

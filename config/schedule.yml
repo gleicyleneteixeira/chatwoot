@@ -30,6 +30,12 @@ unoapi_contact_sync_schedule_job:
   class: 'Whatsapp::Unoapi::ContactSync::ScheduleJob'
   queue: scheduled_jobs
 
+# executed daily at 0300 UTC: re-discover AI hub models (retired models go stale)
+ai_hub_model_discovery_job:
+  cron: '0 3 * * *'
+  class: 'AiHub::ModelDiscoveryJob'
+  queue: scheduled_jobs
+
 # executed daily at 2230 UTC
 # which is our lowest traffic time
 remove_stale_contact_inboxes_job.rb:

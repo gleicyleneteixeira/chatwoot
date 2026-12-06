@@ -1,0 +1,14 @@
+json.id credential.id
+json.provider credential.provider
+json.label credential.label
+json.base_url credential.base_url
+json.masked_key credential.masked_key
+json.enabled credential.enabled
+json.status credential.status
+json.last_error credential.last_error
+json.last_validated_at credential.last_validated_at
+json.free_provider credential.free_provider
+json.default_context_window credential.default_context_window
+json.models_count credential.models.size
+json.free_models_count credential.models.count(&:is_free?)
+json.created_at credential.created_at

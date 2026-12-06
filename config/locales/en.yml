@@ -381,6 +381,9 @@ en:
       delete: '%{contact_name} is Online, please try again later'
   integration_apps:
     # Note: webhooks and dashboard_apps don't need short_description as they use different modal components
+    ai_hub:
+      name: 'AI Hub'
+      description: 'Connect free AI providers once. The hub discovers the free models, prefers the ones with more tokens and rotates them automatically for reply suggestions, summaries and other AI features.'
     dashboard_apps:
       name: 'Dashboard Apps'
       description: 'Dashboard Apps allow you to create and embed applications that display user information, orders, or payment history, providing more context to your customer support agents.'
@@ -432,6 +435,7 @@ en:
     upgrade: 'Upgrade your plan to enable Captain AI'
     disabled: 'Captain AI is disabled for this account.'
     api_key_missing: 'Captain AI API key is not configured.'
+    hub_auto: 'Automatic (Hub)'
     copilot:
       using_tool: 'Using tool %{function_name}'
       completed_tool_call: 'Completed %{function_name} tool call'

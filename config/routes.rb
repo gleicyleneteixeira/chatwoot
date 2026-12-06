@@ -144,6 +144,13 @@ Rails.application.routes.draw do
           end
           resources :deal_custom_field_definitions, only: [:index, :show, :create, :update, :destroy]
           resources :schedules, only: [:index]
+          resources :ai_hub_credentials, only: [:index, :show, :create, :update, :destroy] do
+            member do
+              post :test_connection
+              post :discover_models
+            end
+            resources :ai_hub_models, only: [:index, :update]
+          end
           resources :deals, only: [:index, :show, :create, :update, :destroy] do
             collection do
               get :export
