@@ -248,6 +248,24 @@ const closeDateFull = computed(() => {
   if (!closeDate.value) return '';
   return closeDate.value.toLocaleDateString('pt-BR');
 });
+
+// Pontuação do lead: só aparece quando o negócio tem pontos; a cor é a
+// da categoria (quente/morno/frio) do funil.
+const scoreCategory = computed(() => props.deal.score_category || 'cold');
+
+const scoreBadgeClass = computed(() => {
+  if (scoreCategory.value === 'hot')
+    return 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200';
+  if (scoreCategory.value === 'warm')
+    return 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
+  return 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200';
+});
+
+const scoreLabel = computed(() => {
+  if (scoreCategory.value === 'hot') return t('KANBAN.LEAD_SCORING_CATEGORY_HOT');
+  if (scoreCategory.value === 'warm') return t('KANBAN.LEAD_SCORING_CATEGORY_WARM');
+  return t('KANBAN.LEAD_SCORING_CATEGORY_COLD');
+});
 </script>
 
 <template>
@@ -271,6 +289,32 @@ const closeDateFull = computed(() => {
         :class="stalledClass"
       >
         {{ t('KANBAN.STALLED_DAYS', { count: stalledDays }) }}
+      </span>
+    </div>
+    <div
+      v-if="(deal.score || 0) > 0 || deal.contact_type === 'company'"
+      class="mt-2 flex flex-wrap gap-1"
+    >
+      <span
+        v-if="(deal.score || 0) > 0"
+        class="rounded-full px-2 py-0.5 text-xs font-medium"
+        :class="scoreBadgeClass"
+      >
+        {{ scoreLabel }} · {{ deal.score }}
+      </span>
+      <span
+        v-if="deal.contact_type === 'company'"
+        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+        :title="deal.company_name || t('KANBAN.CONTACT_TYPE_COMPANY')"
+      >
+        PJ
+      </span>
+      <span
+        v-if="deal.products && deal.products.length > 0"
+        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+        :title="deal.products.map(item => item.product_name).join(', ')"
+      >
+        {{ t('KANBAN.PRODUCT_COUNT', { COUNT: deal.products.length }) }}
       </span>
     </div>
     <div v-if="deal.expected_close_at && deal.status === 'open'" class="mt-2">

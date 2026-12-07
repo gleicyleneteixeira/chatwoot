@@ -63,6 +63,16 @@ module Kanban
       end
     end
 
+    # Mensagem de uma regra de automação do funil: o texto já vem pronto
+    # (escrito na regra ou gerado pela IA do Hub); o título fica no
+    # histórico do negócio.
+    def send_automation_message(message, title:)
+      return false unless @deal.open? && message.present?
+      return false if @deal.conversation.blank?
+
+      send_message(message, 'notification_automation', title: title)
+    end
+
     private
 
     def send_message(template, kind, title: nil, sender: nil)

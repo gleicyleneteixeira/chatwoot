@@ -1,6 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useStore } from 'vuex';
 
 const props = defineProps({
   deals: {
@@ -14,6 +15,15 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const store = useStore();
+
+// LTV: soma dos negócios ganhos por contato, em toda a conta (não só
+// neste funil). Carrega uma vez ao abrir os relatórios.
+const customerLtv = computed(() => store.getters['kanban/getCustomerLtv']);
+
+onMounted(() => {
+  store.dispatch('kanban/getCustomerLtv');
+});
 
 const formatBRL = value =>
   new Intl.NumberFormat('pt-BR', {
@@ -364,6 +374,41 @@ const lossReasons = computed(() => {
             </span>
           </li>
         </ul>
+      </section>
+      <section
+        class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
+      >
+        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          {{ t('KANBAN.LTV_TOP_CUSTOMERS') }}
+        </h3>
+        <p
+          v-if="customerLtv.length === 0"
+          class="mt-2 text-sm text-slate-500 dark:text-slate-400"
+        >
+          {{ t('KANBAN.LTV_NO_DATA') }}
+        </p>
+        <ol v-else class="mt-4 flex flex-col gap-2">
+          <li
+            v-for="(row, index) in customerLtv"
+            :key="row.contact_id"
+            class="flex items-center gap-3 text-sm"
+          >
+            <span
+              class="w-6 shrink-0 text-right font-medium text-slate-500 dark:text-slate-400"
+            >
+              {{ index + 1 }}.
+            </span>
+            <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">
+              {{ row.name }}
+            </span>
+            <span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+              {{ t('KANBAN.LTV_WON_DEALS', { count: row.won_count }) }}
+            </span>
+            <span class="shrink-0 font-medium text-slate-900 dark:text-white">
+              {{ formatBRL((row.total_in_cents || 0) / 100) }}
+            </span>
+          </li>
+        </ol>
       </section>
     </template>
   </div>

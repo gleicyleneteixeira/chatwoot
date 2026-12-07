@@ -17,6 +17,8 @@ import DealDrawer from '../components/DealDrawer.vue';
 import DealImportModal from '../components/DealImportModal.vue';
 import PipelineModal from '../components/PipelineModal.vue';
 import PipelineSettingsModal from '../components/PipelineSettingsModal.vue';
+import PipelineAutomationModal from '../components/PipelineAutomationModal.vue';
+import ProductManagerModal from '../components/ProductManagerModal.vue';
 import StageAutomationModal from '../components/StageAutomationModal.vue';
 import StageBulkMessageModal from '../components/StageBulkMessageModal.vue';
 
@@ -62,6 +64,9 @@ const dealsByStage = stageId =>
 const view = ref('kanban');
 const statusFilter = ref('');
 const periodFilter = ref('');
+// Filtros de origem e tipo (PF/PJ): valem para o quadro e para a lista.
+const sourceFilter = ref('');
+const contactTypeFilter = ref('');
 const allDeals = computed(() =>
   stages.value.flatMap(stage => dealsByStage(stage.id))
 );
@@ -230,7 +235,10 @@ const filteredDealsByStage = stageId =>
     deal =>
       matchesFilter(deal) &&
       matchesPeriod(deal) &&
-      (!statusFilter.value || deal.status === statusFilter.value)
+      (!statusFilter.value || deal.status === statusFilter.value) &&
+      (!sourceFilter.value || deal.source === sourceFilter.value) &&
+      (!contactTypeFilter.value ||
+        deal.contact_type === contactTypeFilter.value)
   );
 
 const filteredCount = computed(() => {
@@ -251,12 +259,20 @@ watch(selectedPipelineId, () => {
   clearFilter();
   statusFilter.value = '';
   periodFilter.value = '';
+  sourceFilter.value = '';
+  contactTypeFilter.value = '';
 });
 
 const listDeals = computed(() => {
   let all = allDeals.value;
   if (statusFilter.value) {
     all = all.filter(deal => deal.status === statusFilter.value);
+  }
+  if (sourceFilter.value) {
+    all = all.filter(deal => deal.source === sourceFilter.value);
+  }
+  if (contactTypeFilter.value) {
+    all = all.filter(deal => deal.contact_type === contactTypeFilter.value);
   }
   return all.filter(deal => matchesFilter(deal) && matchesPeriod(deal));
 });
@@ -269,6 +285,7 @@ const viewButtonClass = target =>
 const showDealModal = ref(false);
 const showDealDrawer = ref(false);
 const showImportModal = ref(false);
+const showProductManagerModal = ref(false);
 const drawerDealId = ref(null);
 const drawerInitialSection = ref(null);
 const showPipelineModal = ref(false);
@@ -304,6 +321,7 @@ watch(
 
 const init = async () => {
   if (!agents.value?.length) store.dispatch('agents/get');
+  store.dispatch('kanban/getProducts').catch(() => {});
   const loaded = await store.dispatch('kanban/getPipelines');
   const firstPipeline = loaded[0];
   if (!firstPipeline) return;
@@ -328,6 +346,42 @@ const openNewDeal = () => {
 const openPipelineSettings = section => {
   settingsInitialSection.value = section;
   showSettingsModal.value = true;
+};
+
+// Funil de repescagem: cria o funil com as etapas prontas e sugere a
+// regra que leva os parados para lá (no funil atual). Fechar o modal da
+// regra sem salvar só dispensa a sugestão — o funil já existe.
+const showRecaptureAutomationModal = ref(false);
+const recaptureAutomationPreset = ref(null);
+const isCreatingRecapture = ref(false);
+
+const onCreateRecapture = async () => {
+  if (!selectedPipeline.value) return;
+  isCreatingRecapture.value = true;
+  try {
+    const recapture = await store.dispatch(
+      'kanban/createRecapturePipeline'
+    );
+    useAlert(t('KANBAN.RECAPTURE_CREATE_SUCCESS'));
+    const firstStage = (recapture.stages || [])
+      .slice()
+      .sort((a, b) => a.position - b.position)[0];
+    recaptureAutomationPreset.value = {
+      name: t('KANBAN.RECAPTURE_RULE_NAME'),
+      enabled: true,
+      trigger: 'deal_stalled',
+      trigger_config: { days: 7 },
+      conditions: [],
+      actions: firstStage
+        ? [{ type: 'move_to_stage', stage_id: firstStage.id }]
+        : [],
+    };
+    showRecaptureAutomationModal.value = true;
+  } catch (error) {
+    useAlert(error.message || t('KANBAN.API.ERROR'));
+  } finally {
+    isCreatingRecapture.value = false;
+  }
 };
 
 // Clicar no card abre a gaveta lateral; o modal só cria negócio novo.
@@ -583,6 +637,25 @@ const onDealsImported = async () => {
           <option value="month">{{ t('KANBAN.PERIOD_MONTH') }}</option>
           <option value="quarter">{{ t('KANBAN.PERIOD_QUARTER') }}</option>
         </select>
+        <select
+          v-if="view !== 'reports' && selectedPipelineId"
+          v-model="sourceFilter"
+          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        >
+          <option value="">{{ t('KANBAN.DEAL_SOURCE_ALL') }}</option>
+          <option value="inbound">{{ t('KANBAN.DEAL_SOURCE_INBOUND') }}</option>
+          <option value="outbound">{{ t('KANBAN.DEAL_SOURCE_OUTBOUND') }}</option>
+          <option value="other">{{ t('KANBAN.DEAL_SOURCE_OTHER') }}</option>
+        </select>
+        <select
+          v-if="view !== 'reports' && selectedPipelineId"
+          v-model="contactTypeFilter"
+          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        >
+          <option value="">{{ t('KANBAN.CONTACT_TYPE_ALL') }}</option>
+          <option value="individual">{{ t('KANBAN.CONTACT_TYPE_INDIVIDUAL') }}</option>
+          <option value="company">{{ t('KANBAN.CONTACT_TYPE_COMPANY') }}</option>
+        </select>
         <button
           v-if="selectedPipelineId"
           type="button"
@@ -611,10 +684,35 @@ const onDealsImported = async () => {
           v-if="isAdministrator && selectedPipelineId"
           type="button"
           class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          @click="openPipelineSettings('automations')"
+        >
+          {{ t('KANBAN.AUTOMATION_RULES') }}
+        </button>
+        <button
+          v-if="isAdministrator"
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          @click="showProductManagerModal = true"
+        >
+          {{ t('KANBAN.PRODUCTS') }}
+        </button>
+        <button
+          v-if="isAdministrator && selectedPipelineId"
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           :title="t('KANBAN.PIPELINE_SETTINGS')"
           @click="openPipelineSettings('general')"
         >
           <span class="i-lucide-settings text-base" />
+        </button>
+        <button
+          v-if="isAdministrator && selectedPipelineId"
+          type="button"
+          :disabled="isCreatingRecapture"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          @click="onCreateRecapture"
+        >
+          {{ t('KANBAN.RECAPTURE_CREATE') }}
         </button>
         <button
           type="button"
@@ -768,6 +866,7 @@ const onDealsImported = async () => {
       v-if="showDealModal"
       :stages="stages"
       :pipeline-id="selectedPipelineId"
+      :pipeline-source="selectedPipeline?.source"
       :custom-field-definitions="customFieldDefinitions"
       :prefilled-contact-id="prefilledContactId"
       :prefilled-conversation-id="prefilledConversationId"
@@ -793,9 +892,24 @@ const onDealsImported = async () => {
       v-if="showSettingsModal && selectedPipeline"
       :pipeline="selectedPipeline"
       :stages="stages"
+      :agents="agents"
       :initial-section="settingsInitialSection"
       @close="showSettingsModal = false"
       @deleted="onPipelineDeleted"
+    />
+    <PipelineAutomationModal
+      v-if="showRecaptureAutomationModal && selectedPipeline"
+      :pipeline="selectedPipeline"
+      :stages="stages"
+      :custom-field-definitions="customFieldDefinitions"
+      :agents="agents"
+      :preset="recaptureAutomationPreset"
+      @close="showRecaptureAutomationModal = false"
+      @saved="showRecaptureAutomationModal = false"
+    />
+    <ProductManagerModal
+      v-if="showProductManagerModal"
+      @close="showProductManagerModal = false"
     />
     <StageAutomationModal
       v-if="showStageAutomationModal && automationStage"

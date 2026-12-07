@@ -8,6 +8,12 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
     @deals = deals_scope
   end
 
+  # LTV: os clientes com maior valor ganho (soma dos negócios com status
+  # ganho por contato). Relatório simples, sem filtro de funil.
+  def ltv
+    @customer_ltv = Deal.lifetime_value_by_contact(Current.account, limit: 20)
+  end
+
   # Exporta todos os negócios do funil (não só os carregados na tela), com
   # os mesmos filtros da listagem.
   def export
@@ -69,10 +75,12 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   # Mesmos filtros da listagem; a exportação usa o mesmo escopo para trazer
   # todos os negócios do funil, não só os carregados na tela.
   def deals_scope
-    deals = Current.account.deals.includes(:contact, :stage, :pipeline, :creator, :assignee, :events, conversation: { inbox: :channel })
+    deals = Current.account.deals.includes(:contact, :stage, :pipeline, :creator, :assignee, :events, deal_products: :product, conversation: { inbox: :channel })
     deals = deals.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
     deals = deals.where(stage_id: params[:stage_id]) if params[:stage_id].present?
     deals = deals.where(status: params[:status]) if params[:status].present?
+    deals = deals.where(source: params[:source]) if params[:source].present?
+    deals = deals.where(contact_type: params[:contact_type]) if params[:contact_type].present?
     deals = deals.where(contact_id: params[:contact_id]) if params[:contact_id].present?
     deals = deals.where(conversation_id: params[:conversation_id]) if params[:conversation_id].present?
     deals = deals.where('deals.name ILIKE ?', "%#{params[:q]}%") if params[:q].present?
@@ -117,7 +125,8 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
     params.require(:deal).permit(
       :name, :status, :priority_level, :position, :amount_in_cents,
       :lost_reason, :stage_id, :pipeline_id, :contact_id,
-      :conversation_id, :assignee_id, :expected_close_at, custom_attributes: {}
+      :conversation_id, :assignee_id, :expected_close_at,
+      :source, :contact_type, :company_name, :value_mode, custom_attributes: {}
     )
   end
 end

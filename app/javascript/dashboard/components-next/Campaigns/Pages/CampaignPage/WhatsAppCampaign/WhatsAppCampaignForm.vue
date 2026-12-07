@@ -11,6 +11,7 @@ import { uploadFile } from 'dashboard/helper/uploadHelper';
 
 import Input from 'dashboard/components-next/input/Input.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
+import Switch from 'dashboard/components-next/switch/Switch.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import TagMultiSelectComboBox from 'dashboard/components-next/combobox/TagMultiSelectComboBox.vue';
@@ -47,6 +48,11 @@ const initialState = {
   audienceText: '',
   mediaBlobSignedId: null,
   mediaFileName: '',
+  intervalBetweenMessages: null,
+  intervalBetweenContacts: null,
+  randomizeSender: false,
+  senderInboxIds: [],
+  sequenceSteps: [],
 };
 
 const state = reactive({ ...initialState });
@@ -62,6 +68,68 @@ const selectedInbox = computed(() => {
     inbox => inbox.id === Number(state.inboxId)
   );
 });
+
+const addSequenceStep = () => {
+  state.sequenceSteps.push({
+    kind: 'text',
+    content: '',
+    mediaBlobSignedId: null,
+    mediaFileName: '',
+  });
+};
+
+const removeSequenceStep = index => {
+  state.sequenceSteps.splice(index, 1);
+};
+
+const stepMediaInputRef = ref(null);
+const stepMediaIndex = ref(null);
+const isUploadingStepMedia = ref(false);
+
+const handleStepMediaPick = index => {
+  stepMediaIndex.value = index;
+  stepMediaInputRef.value?.click();
+};
+
+const handleStepMediaSelected = async event => {
+  const file = event.target.files?.[0];
+  const index = stepMediaIndex.value;
+  event.target.value = '';
+  if (!file || index === null || index === undefined) return;
+
+  const isMediaFile = file.type?.startsWith('image/');
+  if (!isMediaFile) {
+    useAlert(t('CAMPAIGN.WHATSAPP.CREATE.FORM.MEDIA.ERROR'));
+    return;
+  }
+
+  if (!checkFileSizeLimit(file, maxUploadSize.value)) {
+    useAlert(
+      t('CONVERSATION.FILE_SIZE_LIMIT', {
+        MAXIMUM_SUPPORTED_FILE_UPLOAD_SIZE: maxUploadSize.value,
+      })
+    );
+    return;
+  }
+
+  isUploadingStepMedia.value = true;
+  try {
+    const { blobSignedId } = await uploadFile(file);
+    state.sequenceSteps[index].mediaBlobSignedId = blobSignedId;
+    state.sequenceSteps[index].mediaFileName = file.name;
+  } catch (error) {
+    useAlert(t('CAMPAIGN.WHATSAPP.CREATE.FORM.MEDIA.UPLOAD_ERROR'));
+    state.sequenceSteps[index].mediaBlobSignedId = null;
+    state.sequenceSteps[index].mediaFileName = '';
+  } finally {
+    isUploadingStepMedia.value = false;
+  }
+};
+
+const removeStepMedia = index => {
+  state.sequenceSteps[index].mediaBlobSignedId = null;
+  state.sequenceSteps[index].mediaFileName = '';
+};
 
 const isUnoapiInbox = computed(
   () => selectedInbox.value?.provider === 'unoapi'
@@ -255,6 +323,23 @@ const applyInitialData = async data => {
   state.message = data.message || '';
   state.mediaBlobSignedId = data.mediaBlobSignedId || null;
   state.mediaFileName = data.mediaFileName || '';
+  state.intervalBetweenMessages = data.intervalBetweenMessagesSeconds ?? null;
+  state.intervalBetweenContacts = data.intervalBetweenContactsSeconds ?? null;
+  state.randomizeSender = data.randomizeSender || false;
+  state.senderInboxIds = data.senderInboxIds || [];
+
+  const steps = Array.isArray(data.messageSteps) ? data.messageSteps : [];
+  if (steps.length > 0) {
+    state.message = steps[0]?.content || state.message;
+    state.sequenceSteps = steps.slice(1).map(step => ({
+      kind: step.kind === 'image' ? 'image' : 'text',
+      content: step.content || '',
+      mediaBlobSignedId: step.media_blob_signed_id || null,
+      mediaFileName: '',
+    }));
+  } else {
+    state.sequenceSteps = [];
+  }
 
   const labelIds = (data.audience || [])
     .filter(entry => entry.type === 'Label')
@@ -279,7 +364,7 @@ const applyInitialData = async data => {
 
 const prepareCampaignDetails = () => {
   if (isUnoapiInbox.value) {
-    return {
+    const details = {
       title: state.title,
       message: state.message,
       inbox_id: state.inboxId,
@@ -290,6 +375,43 @@ const prepareCampaignDetails = () => {
       ],
       media_blob_signed_id: state.mediaBlobSignedId,
     };
+
+    const intervalBetweenMessages = Number(state.intervalBetweenMessages);
+    if (state.intervalBetweenMessages !== null && state.intervalBetweenMessages !== '' && !Number.isNaN(intervalBetweenMessages)) {
+      details.interval_between_messages_seconds = intervalBetweenMessages;
+    }
+    const intervalBetweenContacts = Number(state.intervalBetweenContacts);
+    if (state.intervalBetweenContacts !== null && state.intervalBetweenContacts !== '' && !Number.isNaN(intervalBetweenContacts)) {
+      details.interval_between_contacts_seconds = intervalBetweenContacts;
+    }
+
+    details.randomize_sender = state.randomizeSender;
+    if (state.randomizeSender && state.senderInboxIds.length > 0) {
+      details.sender_inbox_ids = state.senderInboxIds;
+    }
+
+    const extraSteps = state.sequenceSteps
+      .map(step => ({
+        kind: step.kind === 'image' ? 'image' : 'text',
+        content: (step.content || '').trim(),
+        media_blob_signed_id: step.mediaBlobSignedId || undefined,
+      }))
+      .filter(
+        step =>
+          step.content.length > 0 ||
+          (step.kind === 'image' && step.media_blob_signed_id)
+      );
+    if (extraSteps.length > 0) {
+      details.message_steps = [
+        { kind: 'text', content: state.message },
+        ...extraSteps,
+      ];
+      // With a sequence, each image step carries its own media; the legacy
+      // single campaign media is ignored by the sender, so don't send it.
+      delete details.media_blob_signed_id;
+    }
+
+    return details;
   }
 
   const currentTemplate = selectedTemplate.value;
@@ -394,6 +516,11 @@ watch(
     state.audienceText = '';
     state.mediaBlobSignedId = null;
     state.mediaFileName = '';
+    state.intervalBetweenMessages = null;
+    state.intervalBetweenContacts = null;
+    state.randomizeSender = false;
+    state.senderInboxIds = [];
+    state.sequenceSteps = [];
   }
 );
 
@@ -503,9 +630,184 @@ watch(
         :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.MESSAGE.LABEL')"
         :placeholder="t('CAMPAIGN.WHATSAPP.CREATE.FORM.MESSAGE.PLACEHOLDER')"
         show-character-count
+        :max-length="4096"
         :message="formErrors.message"
         :message-type="formErrors.message ? 'error' : 'info'"
       />
+
+      <div class="flex flex-col gap-2">
+        <label class="text-sm font-medium text-n-slate-12">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.LABEL') }}
+        </label>
+        <p class="text-xs text-n-slate-11">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.HELP') }}
+        </p>
+        <input
+          ref="stepMediaInputRef"
+          type="file"
+          accept="image/*"
+          class="hidden"
+          @change="handleStepMediaSelected"
+        />
+        <div
+          v-for="(step, index) in state.sequenceSteps"
+          :key="index"
+          class="flex flex-col gap-2 rounded-lg border border-n-weak p-3"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-n-slate-11">
+              {{
+                t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP', {
+                  NUMBER: index + 2,
+                })
+              }}
+            </span>
+            <Button
+              variant="faded"
+              color="ruby"
+              type="button"
+              icon="i-lucide-x"
+              @click="removeSequenceStep(index)"
+            />
+          </div>
+          <div class="flex gap-2">
+            <Button
+              type="button"
+              :variant="step.kind === 'text' ? 'solid' : 'faded'"
+              color="slate"
+              :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_TEXT')"
+              @click="step.kind = 'text'"
+            />
+            <Button
+              type="button"
+              :variant="step.kind === 'image' ? 'solid' : 'faded'"
+              color="slate"
+              :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_IMAGE')"
+              @click="step.kind = 'image'"
+            />
+          </div>
+          <TextArea
+            v-model="step.content"
+            :label="
+              step.kind === 'image'
+                ? t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_CAPTION_LABEL')
+                : t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_MESSAGE_LABEL')
+            "
+            :placeholder="
+              step.kind === 'image'
+                ? t(
+                    'CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_CAPTION_PLACEHOLDER'
+                  )
+                : t(
+                    'CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_MESSAGE_PLACEHOLDER'
+                  )
+            "
+            show-character-count
+            :max-length="4096"
+          />
+          <div v-if="step.kind === 'image'" class="flex flex-col gap-2">
+            <label class="text-sm font-medium text-n-slate-12">
+              {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_MEDIA_LABEL') }}
+            </label>
+            <div class="flex items-center gap-2">
+              <Button
+                variant="faded"
+                color="slate"
+                type="button"
+                :label="
+                  t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.STEP_MEDIA_BUTTON')
+                "
+                class="bg-n-alpha-2 text-n-blue-text hover:bg-n-alpha-3"
+                :disabled="isUploadingStepMedia"
+                @click="handleStepMediaPick(index)"
+              />
+              <span
+                v-if="step.mediaFileName"
+                class="text-xs text-n-slate-11 truncate max-w-[12rem]"
+              >
+                {{ step.mediaFileName }}
+              </span>
+              <Button
+                v-if="step.mediaFileName"
+                variant="faded"
+                color="ruby"
+                type="button"
+                icon="i-lucide-x"
+                @click="removeStepMedia(index)"
+              />
+            </div>
+          </div>
+        </div>
+        <div>
+          <Button
+            variant="faded"
+            color="slate"
+            type="button"
+            :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEQUENCE.ADD_STEP')"
+            class="bg-n-alpha-2 text-n-blue-text hover:bg-n-alpha-3"
+            @click="addSequenceStep"
+          />
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <Input
+          v-model="state.intervalBetweenMessages"
+          type="number"
+          min="0"
+          :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.INTERVAL_MESSAGES.LABEL')"
+          :placeholder="
+            t('CAMPAIGN.WHATSAPP.CREATE.FORM.INTERVAL_MESSAGES.PLACEHOLDER')
+          "
+        />
+        <p class="mt-1 text-xs text-n-slate-11">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.INTERVAL_MESSAGES.HELP') }}
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <Input
+          v-model="state.intervalBetweenContacts"
+          type="number"
+          min="0"
+          :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.INTERVAL_CONTACTS.LABEL')"
+          :placeholder="
+            t('CAMPAIGN.WHATSAPP.CREATE.FORM.INTERVAL_CONTACTS.PLACEHOLDER')
+          "
+        />
+        <p class="mt-1 text-xs text-n-slate-11">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.INTERVAL_CONTACTS.HELP') }}
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-sm font-medium text-n-slate-12">
+            {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.RANDOMIZE_SENDER.LABEL') }}
+          </label>
+          <Switch v-model="state.randomizeSender" />
+        </div>
+        <p class="text-xs text-n-slate-11">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.RANDOMIZE_SENDER.HELP') }}
+        </p>
+        <div v-if="state.randomizeSender" class="flex flex-col gap-1">
+          <label class="mb-0.5 text-sm font-medium text-n-slate-12">
+            {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SENDER_INBOXES.LABEL') }}
+          </label>
+          <TagMultiSelectComboBox
+            v-model="state.senderInboxIds"
+            :options="inboxOptions"
+            :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.SENDER_INBOXES.LABEL')"
+            :placeholder="
+              t('CAMPAIGN.WHATSAPP.CREATE.FORM.SENDER_INBOXES.PLACEHOLDER')
+            "
+            class="[&>div>button]:bg-n-alpha-2"
+          />
+          <p class="mt-1 text-xs text-n-slate-11">
+            {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SENDER_INBOXES.HELP') }}
+          </p>
+        </div>
+      </div>
 
       <div class="flex flex-col gap-1">
         <label
@@ -536,7 +838,10 @@ watch(
         :message-type="formErrors.audience ? 'error' : 'info'"
       />
 
-      <div class="flex flex-col gap-2">
+      <div
+        v-if="state.sequenceSteps.length === 0"
+        class="flex flex-col gap-2"
+      >
         <label class="text-sm font-medium text-n-slate-12">
           {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.MEDIA.LABEL') }}
         </label>

@@ -9,7 +9,7 @@ const buildCampaignFormData = campaign => {
       formData.append('campaign[media]', value);
       return;
     }
-    if (['audience', 'template_params', 'trigger_rules'].includes(key)) {
+    if (['audience', 'template_params', 'trigger_rules', 'message_steps', 'sender_inbox_ids'].includes(key)) {
       formData.append(`campaign[${key}]`, JSON.stringify(value));
       return;
     }

@@ -9,6 +9,11 @@ json.sender do
   json.partial! 'api/v1/models/agent', formats: [:json], resource: resource.sender if resource.sender.present?
 end
 json.message resource.message
+json.message_steps resource.message_steps
+json.interval_between_messages_seconds resource.interval_between_messages_seconds
+json.interval_between_contacts_seconds resource.interval_between_contacts_seconds
+json.randomize_sender resource.randomize_sender
+json.sender_inbox_ids resource.sender_inbox_ids
 json.template_params resource.template_params
 if resource.media&.attached?
   json.media_blob_signed_id resource.media.blob.signed_id

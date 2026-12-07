@@ -37,6 +37,10 @@ class Campaign < ApplicationRecord
   validates :inbox_id, presence: true
   validates :title, presence: true
   validates :message, presence: true
+  validates :interval_between_messages_seconds,
+            numericality: { only_integer: true, greater_than_or_equal_to: 0, allow_nil: true }
+  validates :interval_between_contacts_seconds,
+            numericality: { only_integer: true, greater_than_or_equal_to: 0, allow_nil: true }
   validate :validate_campaign_inbox
   validate :validate_url
   validate :validate_media_type
@@ -64,6 +68,44 @@ class Campaign < ApplicationRecord
     return unless mark_processing!
 
     execute_campaign
+  end
+
+  # Steps of the message sequence, as stored in message_steps. Falls back to
+  # the legacy single message when no sequence was configured, so campaigns
+  # created before sequences existed keep working exactly as before.
+  # Each step is a hash: { 'kind' => 'text'|'image', 'content' => String,
+  # 'media_blob_signed_id' => String (image steps only) }.
+  def sequence_steps
+    steps = Array(message_steps).select do |step|
+      next false unless step.is_a?(Hash)
+
+      step['content'].present? || (step['kind'] == 'image' && step['media_blob_signed_id'].present?)
+    end
+    return [{ 'kind' => 'text', 'content' => message }] if steps.blank?
+
+    steps
+  end
+
+  # Wait between two messages of the sequence for the same contact.
+  def step_interval_seconds
+    interval_between_messages_seconds || 30
+  end
+
+  # Which inbox (WhatsApp number) sends the next message. When randomize_sender
+  # is on and extra sender inboxes were configured, one of them is picked at
+  # random per contact; otherwise the campaign's own inbox is used.
+  def sender_inbox_for_dispatch
+    return inbox_id unless randomize_sender
+
+    ids = Array(sender_inbox_ids).map { |id| Integer(id, exception: false) }.compact.select(&:positive?)
+    return inbox_id if ids.blank?
+
+    valid_ids = account.inboxes.where(id: ids).filter do |candidate|
+      candidate.channel_type == 'Channel::Whatsapp' && candidate.channel&.provider == 'unoapi'
+    end.map(&:id)
+    return inbox_id if valid_ids.blank?
+
+    valid_ids.sample
   end
 
   private

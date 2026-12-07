@@ -174,6 +174,40 @@
             "PLACEHOLDER": "Insira o conteudo da mensagem do WhatsApp",
             "ERROR": "Mensagem obrigatoria"
           },
+          "SEQUENCE": {
+            "LABEL": "Sequência de mensagens",
+            "HELP": "Depois da primeira mensagem, envie mais mensagens para o mesmo contato, na ordem. Cada mensagem extra pode ser texto ou imagem.",
+            "ADD_STEP": "Adicionar mensagem",
+            "STEP": "Mensagem {NUMBER}",
+            "STEP_TEXT": "Texto",
+            "STEP_IMAGE": "Imagem",
+            "STEP_MESSAGE_LABEL": "Mensagem",
+            "STEP_MESSAGE_PLACEHOLDER": "Insira o conteudo da mensagem",
+            "STEP_CAPTION_LABEL": "Legenda da imagem (opcional)",
+            "STEP_CAPTION_PLACEHOLDER": "Insira a legenda da imagem",
+            "STEP_MEDIA_LABEL": "Imagem",
+            "STEP_MEDIA_BUTTON": "Anexar imagem",
+            "REMOVE": "Remover"
+          },
+          "INTERVAL_MESSAGES": {
+            "LABEL": "Intervalo entre mensagens (segundos)",
+            "PLACEHOLDER": "Ex.: 30",
+            "HELP": "Tempo de espera entre uma mensagem e outra da sequência para o mesmo contato. Padrão: 30 segundos."
+          },
+          "INTERVAL_CONTACTS": {
+            "LABEL": "Intervalo entre contatos (segundos)",
+            "PLACEHOLDER": "Ex.: 60",
+            "HELP": "Tempo entre o disparo para um contato e o próximo. Sem preencher, o sistema usa um intervalo aleatório entre 10 e 180 segundos."
+          },
+          "RANDOMIZE_SENDER": {
+            "LABEL": "Sortear o número de envio",
+            "HELP": "Quando ligado, cada contato recebe a campanha de um dos números selecionados abaixo, sorteado na hora. Desligado, todos recebem do número da caixa de entrada acima."
+          },
+          "SENDER_INBOXES": {
+            "LABEL": "Números remetentes",
+            "PLACEHOLDER": "Selecione os números",
+            "HELP": "Caixas de entrada de WhatsApp (Unoapi) entre as quais sortear o envio."
+          },
           "TEMPLATE": {
             "LABEL": "Modelo do WhatsApp",
             "PLACEHOLDER": "Selecione um modelo",

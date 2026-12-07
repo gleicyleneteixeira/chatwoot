@@ -21,6 +21,7 @@ class Api::V1::Accounts::Deals::EventsController < Api::V1::Accounts::BaseContro
 
   def update
     @event.update!(permitted_params)
+    trigger_task_automations
   end
 
   def destroy
@@ -29,6 +30,24 @@ class Api::V1::Accounts::Deals::EventsController < Api::V1::Accounts::BaseContro
   end
 
   private
+
+  # Tarefa concluída muda a pontuação do negócio (regra "tarefa
+  # concluída"); tarefa vencida dispara as regras de 'task_overdue'.
+  # O job de hora em hora cobre o resto; aqui é só o reflexo imediato
+  # de uma edição feita na tela. Nunca quebra a atualização da tarefa.
+  def trigger_task_automations
+    return unless @event.activity? && @deal.present?
+
+    Kanban::LeadScorer.new(@deal).recalculate! if @event.saved_change_to_done_at?
+    return unless @event.overdue?
+
+    Kanban::PipelineAutomationRunner.new(
+      deal: @deal, trigger: 'task_overdue',
+      context: { event_id: @event.id, dedup_key: "task:#{@event.id}" }
+    ).perform
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: Current.account).capture_exception
+  end
 
   def fetch_deal
     @deal = Current.account.deals.find(params[:deal_id])

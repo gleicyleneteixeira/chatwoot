@@ -136,7 +136,13 @@ Rails.application.routes.draw do
             post :duplicate, on: :member
           end
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
-          resources :pipelines, only: [:index, :show, :create, :update, :destroy]
+          resources :pipelines, only: [:index, :show, :create, :update, :destroy] do
+            collection do
+              post :create_recapture
+            end
+            resources :pipeline_automations, only: [:index, :show, :create, :update, :destroy]
+            resources :lead_scoring_rules, only: [:index, :show, :create, :update, :destroy]
+          end
           resources :stages, only: [:index, :show, :create, :update, :destroy] do
             member do
               post :bulk_message
@@ -156,6 +162,7 @@ Rails.application.routes.draw do
               get :export
               get :import_template
               post :import
+              get :ltv
             end
             member do
               post :mark_as_won
@@ -164,8 +171,10 @@ Rails.application.routes.draw do
             scope module: :deals do
               resources :events, only: [:index, :show, :create, :update, :destroy]
               resources :notes, only: [:index, :show, :create, :update, :destroy]
+              resources :deal_products, only: [:index, :create, :destroy]
             end
           end
+          resources :products, only: [:index, :show, :create, :update, :destroy]
           resources :scheduled_messages, only: [:index, :create, :update, :destroy]
           resources :whatsapp_stickers, only: [:index, :create, :destroy] do
             delete :bulk_destroy, on: :collection

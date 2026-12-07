@@ -124,6 +124,7 @@ const handleSubmit = async () => {
       :label="t('CAMPAIGN.SMS.CREATE.FORM.MESSAGE.LABEL')"
       :placeholder="t('CAMPAIGN.SMS.CREATE.FORM.MESSAGE.PLACEHOLDER')"
       show-character-count
+      :max-length="1600"
       :message="formErrors.message"
       :message-type="formErrors.message ? 'error' : 'info'"
     />

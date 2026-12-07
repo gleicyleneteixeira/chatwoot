@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { debounce } from '@chatwoot/utils';
@@ -32,6 +32,11 @@ const props = defineProps({
     type: [Number, String],
     default: null,
   },
+  // Origem do funil: negócio novo aqui já nasce com esta origem.
+  pipelineSource: {
+    type: String,
+    default: null,
+  },
 });
 
 const emit = defineEmits(['close', 'saved']);
@@ -46,11 +51,16 @@ const form = ref({
   priority_level: 'none',
   amount: '',
   expected_close_at: '',
+  source: props.pipelineSource || 'other',
+  contact_type: 'individual',
+  company_name: '',
   contact_id: props.prefilledContactId || null,
   custom_attributes: {},
   // O campo mostra o número da conversa que aparece na tela (display_id),
   // não o id interno — o servidor traduz antes de salvar.
   conversation_id: props.prefilledConversationId || '',
+  value_mode: 'manual',
+  selectedProductIds: [],
 });
 const contactQuery = ref('');
 const selectedContactName = ref('');
@@ -65,8 +75,52 @@ const priorityOptions = [
   { value: 'high', label: t('KANBAN.PRIORITY_HIGH') },
 ];
 
+const sourceOptions = [
+  { value: 'inbound', label: t('KANBAN.DEAL_SOURCE_INBOUND') },
+  { value: 'outbound', label: t('KANBAN.DEAL_SOURCE_OUTBOUND') },
+  { value: 'other', label: t('KANBAN.DEAL_SOURCE_OTHER') },
+];
+
+const contactTypeOptions = [
+  { value: 'individual', label: t('KANBAN.CONTACT_TYPE_INDIVIDUAL') },
+  { value: 'company', label: t('KANBAN.CONTACT_TYPE_COMPANY') },
+];
+
+const valueModeOptions = [
+  { value: 'manual', label: t('KANBAN.PRODUCT_VALUE_MODE_MANUAL') },
+  {
+    value: 'products_sum',
+    label: t('KANBAN.PRODUCT_VALUE_MODE_PRODUCTS_SUM'),
+  },
+];
+
+const products = computed(() =>
+  store.getters['kanban/getProducts'].filter(product => product.active)
+);
+
+const formatPrice = cents => {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format((cents || 0) / 100);
+};
+
+const toggleProduct = productId => {
+  const selected = form.value.selectedProductIds;
+  const index = selected.indexOf(productId);
+  if (index > -1) selected.splice(index, 1);
+  else selected.push(productId);
+};
+
 onMounted(async () => {
   dialogRef.value?.open?.();
+  if (products.value.length === 0) {
+    try {
+      await store.dispatch('kanban/getProducts');
+    } catch (error) {
+      // Ignore error; products are optional
+    }
+  }
   if (props.prefilledContactId && !contactQuery.value) {
     try {
       const response = await ContactAPI.show(props.prefilledContactId);
@@ -133,8 +187,15 @@ const buildPayload = () => {
     priority_level: form.value.priority_level,
     amount_in_cents: Math.round(Number(form.value.amount || 0) * 100),
     expected_close_at: form.value.expected_close_at || null,
+    source: form.value.source,
+    contact_type: form.value.contact_type,
+    company_name:
+      form.value.contact_type === 'company'
+        ? form.value.company_name.trim()
+        : '',
     contact_id: form.value.contact_id,
     pipeline_id: props.pipelineId,
+    value_mode: form.value.value_mode,
   };
   // Só envia os valores dos campos que ainda existem no funil; campo
   // limpo some do negócio (a chave não vai no payload).
@@ -159,7 +220,20 @@ const save = async () => {
   }
   isSaving.value = true;
   try {
-    await store.dispatch('kanban/createDeal', buildPayload());
+    const deal = await store.dispatch('kanban/createDeal', buildPayload());
+    // Vincula os produtos escolhidos; se algum vínculo falhar, o negócio
+    // já existe — avisa e segue, sem desfazer a criação.
+    for (const productId of form.value.selectedProductIds) {
+      try {
+        await store.dispatch('kanban/addDealProduct', {
+          dealId: deal.id,
+          product_id: productId,
+          quantity: 1,
+        });
+      } catch (error) {
+        useAlert(t('KANBAN.API.ERROR'));
+      }
+    }
     useAlert(t('KANBAN.API.CREATE_SUCCESS'));
     emit('saved');
     dialogRef.value?.close?.();
@@ -244,11 +318,50 @@ const save = async () => {
         </label>
       </div>
       <div class="grid grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+          {{ t('KANBAN.DEAL_SOURCE') }}
+          <select
+            v-model="form.source"
+            class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <option
+              v-for="option in sourceOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+          {{ t('KANBAN.CONTACT_TYPE') }}
+          <select
+            v-model="form.contact_type"
+            class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <option
+              v-for="option in contactTypeOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <Input
+        v-if="form.contact_type === 'company'"
+        v-model="form.company_name"
+        :label="t('KANBAN.COMPANY_NAME')"
+        :placeholder="t('KANBAN.COMPANY_NAME_PLACEHOLDER')"
+      />
+      <div class="grid grid-cols-2 gap-4">
         <Input
           v-model="form.amount"
           type="number"
           :label="t('KANBAN.AMOUNT')"
           min="0"
+          :disabled="form.value_mode === 'products_sum'"
         />
         <Input
           v-model="form.conversation_id"
@@ -256,6 +369,44 @@ const save = async () => {
           :label="t('KANBAN.CONVERSATION_ID')"
           :message="t('KANBAN.CONVERSATION_ID_HELP')"
         />
+      </div>
+      <div class="flex flex-col gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+        <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+          {{ t('KANBAN.PRODUCT_VALUE_MODE') }}
+          <select
+            v-model="form.value_mode"
+            class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <option
+              v-for="option in valueModeOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.PRODUCT_VALUE_MODE_HELP') }}
+        </p>
+        <div v-if="products.length > 0" class="flex flex-col gap-1">
+          <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
+            {{ t('KANBAN.PRODUCTS') }}
+          </span>
+          <label
+            v-for="product in products"
+            :key="product.id"
+            class="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
+          >
+            <input
+              type="checkbox"
+              :checked="form.selectedProductIds.includes(product.id)"
+              @change="toggleProduct(product.id)"
+            />
+            <span class="text-slate-800 dark:text-slate-100">{{ product.name }}</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">{{ formatPrice(product.amount) }}</span>
+          </label>
+        </div>
       </div>
       <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
         {{ t('KANBAN.EXPECTED_CLOSE_AT') }}

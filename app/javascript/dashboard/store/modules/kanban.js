@@ -1,10 +1,14 @@
 import types from '../mutation-types';
 import PipelinesAPI from '../../api/pipelines';
+import PipelineAutomationsAPI from '../../api/pipelineAutomations';
+import LeadScoringRulesAPI from '../../api/leadScoringRules';
 import StagesAPI from '../../api/stages';
 import DealsAPI from '../../api/deals';
 import DealEventsAPI from '../../api/dealEvents';
 import DealNotesAPI from '../../api/dealNotes';
 import DealCustomFieldDefinitionsAPI from '../../api/dealCustomFieldDefinitions';
+import ProductsAPI from '../../api/products';
+import DealProductsAPI from '../../api/dealProducts';
 import SchedulesAPI from '../../api/schedules';
 import ScheduledMessagesAPI from '../../api/scheduledMessages';
 
@@ -27,6 +31,10 @@ export const state = {
   dealEvents: [],
   dealNotes: [],
   customFieldDefinitions: [],
+  pipelineAutomations: [],
+  leadScoringRules: [],
+  customerLtv: [],
+  products: [],
   schedules: { deal_tasks: [], conversation_messages: [] },
   uiFlags: {
     isFetching: false,
@@ -77,6 +85,22 @@ export const getters = {
       .filter(definition => definition.pipeline_id === Number(pipelineId))
       .sort((a, b) => a.position - b.position);
   },
+  getPipelineAutomations: _state => pipelineId => {
+    return _state.pipelineAutomations.filter(
+      automation => automation.pipeline_id === Number(pipelineId)
+    );
+  },
+  getLeadScoringRules: _state => pipelineId => {
+    return _state.leadScoringRules
+      .filter(rule => rule.pipeline_id === Number(pipelineId))
+      .sort((a, b) => (a.position || 0) - (b.position || 0) || a.id - b.id);
+  },
+  getCustomerLtv(_state) {
+    return _state.customerLtv;
+  },
+  getProducts(_state) {
+    return _state.products;
+  },
   getSchedules(_state) {
     return _state.schedules;
   },
@@ -98,6 +122,14 @@ export const actions = {
         pipelines.flatMap(
           pipeline => pipeline.custom_field_definitions || []
         )
+      );
+      commit(
+        types.SET_KANBAN_PIPELINE_AUTOMATIONS,
+        pipelines.flatMap(pipeline => pipeline.pipeline_automations || [])
+      );
+      commit(
+        types.SET_KANBAN_LEAD_SCORING_RULES,
+        pipelines.flatMap(pipeline => pipeline.lead_scoring_rules || [])
       );
       return pipelines;
     } catch (error) {
@@ -173,6 +205,191 @@ export const actions = {
       throw new Error(error?.response?.data?.message);
     } finally {
       commit(types.SET_KANBAN_UI_FLAG, { isDeleting: false });
+    }
+  },
+
+  // Funil de repescagem: cria o funil com as etapas prontas. A regra que
+  // leva os parados para lá é criada depois, na tela, se ela quiser.
+  createRecapturePipeline: async function createRecapturePipeline({
+    commit,
+  }) {
+    commit(types.SET_KANBAN_UI_FLAG, { isCreating: true });
+    try {
+      const response = await PipelinesAPI.createRecapture();
+      commit(types.ADD_KANBAN_PIPELINE, response.data);
+      (response.data.stages || []).forEach(stage =>
+        commit(types.ADD_KANBAN_STAGE, stage)
+      );
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    } finally {
+      commit(types.SET_KANBAN_UI_FLAG, { isCreating: false });
+    }
+  },
+
+  createPipelineAutomation: async function createPipelineAutomation(
+    { commit },
+    { pipelineId, ...automationObj }
+  ) {
+    try {
+      const response = await PipelineAutomationsAPI.create(
+        pipelineId,
+        automationObj
+      );
+      commit(types.ADD_KANBAN_PIPELINE_AUTOMATION, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  updatePipelineAutomation: async function updatePipelineAutomation(
+    { commit },
+    { pipelineId, id, ...automationObj }
+  ) {
+    try {
+      const response = await PipelineAutomationsAPI.update(
+        pipelineId,
+        id,
+        automationObj
+      );
+      commit(types.EDIT_KANBAN_PIPELINE_AUTOMATION, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  deletePipelineAutomation: async function deletePipelineAutomation(
+    { commit },
+    { pipelineId, id }
+  ) {
+    try {
+      await PipelineAutomationsAPI.delete(pipelineId, id);
+      commit(types.DELETE_KANBAN_PIPELINE_AUTOMATION, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  createLeadScoringRule: async function createLeadScoringRule(
+    { commit },
+    { pipelineId, ...ruleObj }
+  ) {
+    try {
+      const response = await LeadScoringRulesAPI.create(pipelineId, ruleObj);
+      commit(types.ADD_KANBAN_LEAD_SCORING_RULE, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  updateLeadScoringRule: async function updateLeadScoringRule(
+    { commit },
+    { pipelineId, id, ...ruleObj }
+  ) {
+    try {
+      const response = await LeadScoringRulesAPI.update(
+        pipelineId,
+        id,
+        ruleObj
+      );
+      commit(types.EDIT_KANBAN_LEAD_SCORING_RULE, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  deleteLeadScoringRule: async function deleteLeadScoringRule(
+    { commit },
+    { pipelineId, id }
+  ) {
+    try {
+      await LeadScoringRulesAPI.delete(pipelineId, id);
+      commit(types.DELETE_KANBAN_LEAD_SCORING_RULE, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  getCustomerLtv: async function getCustomerLtv({ commit }) {
+    try {
+      const response = await DealsAPI.getLtv();
+      commit(types.SET_KANBAN_CUSTOMER_LTV, response.data.payload || []);
+      return response.data.payload || [];
+    } catch (error) {
+      // Ignore error
+      return [];
+    }
+  },
+
+  getProducts: async function getProducts({ commit }) {
+    try {
+      const response = await ProductsAPI.get();
+      commit(types.SET_KANBAN_PRODUCTS, response.data || []);
+      return response.data || [];
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  createProduct: async function createProduct({ commit }, productObj) {
+    try {
+      const response = await ProductsAPI.create(productObj);
+      commit(types.ADD_KANBAN_PRODUCT, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  updateProduct: async function updateProduct({ commit }, { id, ...productObj }) {
+    try {
+      const response = await ProductsAPI.update(id, productObj);
+      commit(types.EDIT_KANBAN_PRODUCT, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  deleteProduct: async function deleteProduct({ commit }, id) {
+    try {
+      await ProductsAPI.delete(id);
+      commit(types.DELETE_KANBAN_PRODUCT, id);
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  // Vincula um produto ao negócio; o servidor devolve o negócio atualizado
+  // (com os produtos e o valor já sincronizado quando o modo é soma).
+  addDealProduct: async function addDealProduct(
+    { commit },
+    { dealId, ...dealProductObj }
+  ) {
+    try {
+      const response = await DealProductsAPI.create(dealId, dealProductObj);
+      commit(types.EDIT_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
+    }
+  },
+
+  removeDealProduct: async function removeDealProduct(
+    { commit },
+    { dealId, id }
+  ) {
+    try {
+      const response = await DealProductsAPI.delete(dealId, id);
+      commit(types.EDIT_KANBAN_DEAL, response.data);
+      return response.data;
+    } catch (error) {
+      throw new Error(error?.response?.data?.message);
     }
   },
 
@@ -570,6 +787,48 @@ export const mutations = {
       _state.customFieldDefinitions,
       definitionId
     );
+  },
+  [types.SET_KANBAN_PIPELINE_AUTOMATIONS](_state, automations) {
+    _state.pipelineAutomations = automations;
+  },
+  [types.ADD_KANBAN_PIPELINE_AUTOMATION](_state, automation) {
+    _state.pipelineAutomations.push(automation);
+  },
+  [types.EDIT_KANBAN_PIPELINE_AUTOMATION](_state, automation) {
+    updateRecord(_state.pipelineAutomations, automation);
+  },
+  [types.DELETE_KANBAN_PIPELINE_AUTOMATION](_state, automationId) {
+    _state.pipelineAutomations = removeRecord(
+      _state.pipelineAutomations,
+      automationId
+    );
+  },
+  [types.SET_KANBAN_LEAD_SCORING_RULES](_state, rules) {
+    _state.leadScoringRules = rules;
+  },
+  [types.ADD_KANBAN_LEAD_SCORING_RULE](_state, rule) {
+    _state.leadScoringRules.push(rule);
+  },
+  [types.EDIT_KANBAN_LEAD_SCORING_RULE](_state, rule) {
+    updateRecord(_state.leadScoringRules, rule);
+  },
+  [types.DELETE_KANBAN_LEAD_SCORING_RULE](_state, ruleId) {
+    _state.leadScoringRules = removeRecord(_state.leadScoringRules, ruleId);
+  },
+  [types.SET_KANBAN_CUSTOMER_LTV](_state, rows) {
+    _state.customerLtv = rows;
+  },
+  [types.SET_KANBAN_PRODUCTS](_state, products) {
+    _state.products = products;
+  },
+  [types.ADD_KANBAN_PRODUCT](_state, product) {
+    _state.products.push(product);
+  },
+  [types.EDIT_KANBAN_PRODUCT](_state, product) {
+    updateRecord(_state.products, product);
+  },
+  [types.DELETE_KANBAN_PRODUCT](_state, productId) {
+    _state.products = removeRecord(_state.products, productId);
   },
   [types.SET_KANBAN_SCHEDULES](_state, schedules) {
     _state.schedules = schedules;

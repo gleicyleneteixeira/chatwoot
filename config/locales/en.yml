@@ -597,6 +597,8 @@ en:
       status_won: 'Deal won'
       status_lost: 'Deal lost'
       status_open: 'Deal reopened'
+      notification_automation: 'Automation message sent'
+      automation_run: 'Automation: %{rule}'
   agent_capacity_policy:
     inbox_already_assigned: 'Inbox has already been assigned to this policy'
   portals:

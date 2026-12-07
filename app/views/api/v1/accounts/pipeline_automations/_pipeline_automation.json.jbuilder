@@ -1,0 +1,10 @@
+json.id pipeline_automation.id
+json.pipeline_id pipeline_automation.pipeline_id
+json.name pipeline_automation.name
+json.enabled pipeline_automation.enabled
+json.trigger pipeline_automation.trigger
+json.trigger_config pipeline_automation.trigger_config
+json.conditions pipeline_automation.conditions
+json.actions pipeline_automation.actions
+json.created_at pipeline_automation.created_at
+json.updated_at pipeline_automation.updated_at

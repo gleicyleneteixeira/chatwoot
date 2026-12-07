@@ -14,6 +14,10 @@ class DealsAPI extends ApiClient {
     return axios.get(`${this.url}?contact_id=${contactId}`);
   }
 
+  getLtv() {
+    return axios.get(`${this.url}/ltv`);
+  }
+
   exportCsv(pipelineId, status) {
     return axios.get(`${this.url}/export.csv`, {
       params: { pipeline_id: pipelineId, status },

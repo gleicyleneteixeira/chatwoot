@@ -38,6 +38,27 @@ const priorityLabel = deal => {
   return t('KANBAN.PRIORITY_NONE');
 };
 
+const sourceLabel = deal => {
+  if (deal.source === 'inbound') return t('KANBAN.DEAL_SOURCE_INBOUND');
+  if (deal.source === 'outbound') return t('KANBAN.DEAL_SOURCE_OUTBOUND');
+  return t('KANBAN.DEAL_SOURCE_OTHER');
+};
+
+const contactTypeLabel = deal => {
+  if (deal.contact_type === 'company') {
+    return deal.company_name
+      ? `${t('KANBAN.CONTACT_TYPE_COMPANY')} · ${deal.company_name}`
+      : t('KANBAN.CONTACT_TYPE_COMPANY');
+  }
+  return t('KANBAN.CONTACT_TYPE_INDIVIDUAL');
+};
+
+const scoreLabel = deal => {
+  if (deal.score_category === 'hot') return t('KANBAN.LEAD_SCORING_CATEGORY_HOT');
+  if (deal.score_category === 'warm') return t('KANBAN.LEAD_SCORING_CATEGORY_WARM');
+  return t('KANBAN.LEAD_SCORING_CATEGORY_COLD');
+};
+
 const formatAmount = deal =>
   new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -95,6 +116,10 @@ const nextTaskText = deal => {
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.STATUS') }}</th>
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.AMOUNT') }}</th>
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.PRIORITY') }}</th>
+          <th class="px-3 py-2 font-medium">{{ t('KANBAN.LEAD_SCORING') }}</th>
+          <th class="px-3 py-2 font-medium">{{ t('KANBAN.DEAL_SOURCE') }}</th>
+          <th class="px-3 py-2 font-medium">{{ t('KANBAN.CONTACT_TYPE') }}</th>
+          <th class="px-3 py-2 font-medium">{{ t('KANBAN.PRODUCTS') }}</th>
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.ASSIGNEE') }}</th>
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.CONTACT') }}</th>
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.NEXT_TASK') }}</th>
@@ -127,6 +152,25 @@ const nextTaskText = deal => {
           </td>
           <td class="whitespace-nowrap px-3 py-2 text-slate-600 dark:text-slate-300">
             {{ priorityLabel(deal) }}
+          </td>
+          <td class="whitespace-nowrap px-3 py-2 text-slate-600 dark:text-slate-300">
+            <span v-if="(deal.score || 0) > 0">
+              {{ scoreLabel(deal) }} · {{ deal.score }}
+            </span>
+            <span v-else>—</span>
+          </td>
+          <td class="whitespace-nowrap px-3 py-2 text-slate-600 dark:text-slate-300">
+            {{ sourceLabel(deal) }}
+          </td>
+          <td class="max-w-0 truncate px-3 py-2 text-slate-600 dark:text-slate-300">
+            {{ contactTypeLabel(deal) }}
+          </td>
+          <td class="max-w-0 truncate px-3 py-2 text-slate-600 dark:text-slate-300">
+            {{
+              deal.products && deal.products.length > 0
+                ? deal.products.map(item => item.product_name).join(', ')
+                : '—'
+            }}
           </td>
           <td class="max-w-0 truncate px-3 py-2 text-slate-600 dark:text-slate-300">
             {{ deal.assignee?.name || deal.creator?.name || '' }}

@@ -147,6 +147,7 @@ watch(
         <Editor
           v-model="noteContent"
           focus-on-mount
+          :max-length="10000"
           :placeholder="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.PLACEHOLDER')"
           class="[&>div]:!border-transparent [&>div]:px-4 [&>div]:py-4"
         />

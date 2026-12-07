@@ -4,6 +4,21 @@ json.status deal.status
 json.priority_level deal.priority_level
 json.position deal.position
 json.amount_in_cents deal.amount_in_cents
+json.score deal.score
+json.score_category deal.score_category
+json.source deal.source
+json.contact_type deal.contact_type
+json.company_name deal.company_name
+json.value_mode deal.value_mode
+json.products_total_cents deal.products_total_cents
+json.products deal.deal_products.includes(:product) do |deal_product|
+  json.id deal_product.id
+  json.product_id deal_product.product_id
+  json.product_name deal_product.product&.name
+  json.quantity deal_product.quantity
+  json.unit_amount_cents deal_product.unit_amount_cents
+  json.line_total_cents deal_product.line_total_cents
+end
 json.custom_attributes deal.custom_attributes
 json.lost_reason deal.lost_reason
 json.won_at deal.won_at

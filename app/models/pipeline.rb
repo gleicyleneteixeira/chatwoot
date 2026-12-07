@@ -21,10 +21,18 @@ class Pipeline < ApplicationRecord
   has_many :stages, -> { order(:position) }, dependent: :destroy
   has_many :deals, dependent: :destroy
   has_many :deal_custom_field_definitions, -> { order(:position) }, dependent: :destroy
+  has_many :pipeline_automations, -> { order(:id) }, dependent: :destroy
+  has_many :lead_scoring_rules, -> { order(:position, :id) }, dependent: :destroy
 
   accepts_nested_attributes_for :stages, reject_if: :all_blank, allow_destroy: true
 
+  # Origem que o funil atende: nulo serve todas; 'inbound' ou 'outbound'
+  # marca o funil daquela origem (negócio novo ali já nasce com a origem).
+  SOURCES = %w[inbound outbound].freeze
+
   validates :name, presence: true, uniqueness: { scope: :account_id }
+  validates :source, inclusion: { in: SOURCES }, allow_nil: true
+  validates :score_hot_threshold, :score_warm_threshold, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
   before_validation :assign_position, on: :create
 

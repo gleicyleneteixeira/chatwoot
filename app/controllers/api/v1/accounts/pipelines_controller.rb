@@ -4,7 +4,10 @@ class Api::V1::Accounts::PipelinesController < Api::V1::Accounts::BaseController
   before_action :check_authorization
 
   def index
-    @pipelines = Current.account.pipelines.ordered.includes({ stages: :stage_automation }, :deal_custom_field_definitions)
+    @pipelines = Current.account.pipelines.ordered.includes(
+      { stages: :stage_automation }, :deal_custom_field_definitions,
+      :pipeline_automations, :lead_scoring_rules
+    )
   end
 
   def show; end
@@ -27,6 +30,27 @@ class Api::V1::Accounts::PipelinesController < Api::V1::Accounts::BaseController
     end
   end
 
+  # Funil de repescagem: cria o funil com as etapas prontas para recuperar
+  # negócios perdidos ou frios. Não cria nada sozinho — só quando a usuária
+  # clica no botão. A regra que leva os parados para cá é sugerida na tela
+  # depois da criação (automação do funil de origem).
+  def create_recapture
+    if Current.account.pipelines.exists?(name: 'Repescagem')
+      return render json: { message: 'Já existe um funil de repescagem.' },
+                    status: :unprocessable_entity
+    end
+
+    @pipeline = Current.account.pipelines.create!(
+      name: 'Repescagem',
+      stages_attributes: [
+        { name: 'A recuperar', position: 1 },
+        { name: 'Contato retomado', position: 2 },
+        { name: 'Reativado', position: 3 },
+        { name: 'Perdido de novo', position: 4 }
+      ]
+    )
+  end
+
   private
 
   def fetch_pipeline
@@ -35,7 +59,8 @@ class Api::V1::Accounts::PipelinesController < Api::V1::Accounts::BaseController
 
   def permitted_params
     params.require(:pipeline).permit(
-      :name, :position, card_display: {},
+      :name, :position, :source, :score_hot_threshold, :score_warm_threshold,
+      card_display: {},
       stages_attributes: [:id, :name, :position, :_destroy]
     )
   end

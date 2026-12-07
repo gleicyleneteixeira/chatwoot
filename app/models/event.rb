@@ -44,7 +44,11 @@ class Event < ApplicationRecord
     deal_reopened: 'deal_reopened',
     notification_move: 'notification_move',
     notification_reminder: 'notification_reminder',
-    notification_task_message: 'notification_task_message'
+    notification_task_message: 'notification_task_message',
+    # Mensagem enviada por uma regra de automação do funil.
+    notification_automation: 'notification_automation',
+    # Registro de uma regra de automação executada no negócio.
+    automation_run: 'automation_run'
   }
 
   # Tipo do agendamento de uma tarefa: só avisar (lembrete) ou enviar uma

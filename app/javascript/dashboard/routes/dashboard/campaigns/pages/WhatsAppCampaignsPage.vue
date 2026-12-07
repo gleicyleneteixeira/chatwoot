@@ -50,6 +50,13 @@ const handleDuplicate = campaign => {
     templateParams: campaign.template_params || {},
     mediaBlobSignedId: campaign.media_blob_signed_id,
     mediaFileName: campaign.media_file_name,
+    messageSteps: campaign.message_steps || [],
+    intervalBetweenMessagesSeconds:
+      campaign.interval_between_messages_seconds ?? null,
+    intervalBetweenContactsSeconds:
+      campaign.interval_between_contacts_seconds ?? null,
+    randomizeSender: campaign.randomize_sender || false,
+    senderInboxIds: campaign.sender_inbox_ids || [],
   };
   toggleWhatsAppCampaignDialog(true);
 };

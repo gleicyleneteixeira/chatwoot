@@ -517,6 +517,8 @@ pt_BR:
       status_won: 'Negócio ganho'
       status_lost: 'Negócio perdido'
       status_open: 'Negócio reaberto'
+      notification_automation: 'Mensagem da automação enviada'
+      automation_run: 'Automação: %{rule}'
   agent_capacity_policy:
     inbox_already_assigned: 'A caixa de entrada já foi atribuída a esta política'
   portals:

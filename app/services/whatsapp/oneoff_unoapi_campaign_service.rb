@@ -76,14 +76,20 @@ class Whatsapp::OneoffUnoapiCampaignService
   end
 
   def schedule_job(campaign, audience, interval)
-    interval = audience[:wait_for_seconds] || (interval + rand(10..180))
+    interval = audience[:wait_for_seconds] || next_contact_interval(campaign, interval)
     CampaignMessageJob.set(wait: interval.seconds).perform_later(
       campaign.account_id,
-      campaign.inbox_id,
+      campaign.sender_inbox_for_dispatch,
       campaign.id,
       campaign.message,
       audience
     )
     interval
+  end
+
+  def next_contact_interval(campaign, interval)
+    return interval + campaign.interval_between_contacts_seconds if campaign.interval_between_contacts_seconds.present?
+
+    interval + rand(10..180)
   end
 end

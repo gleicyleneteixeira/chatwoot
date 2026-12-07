@@ -3,6 +3,7 @@ class Internal::TriggerHourlyScheduledItemsJob < ApplicationJob
 
   def perform
     Kanban::StageReminderJob.perform_later
+    Kanban::PipelineAutomationJob.perform_later
   end
 end
 

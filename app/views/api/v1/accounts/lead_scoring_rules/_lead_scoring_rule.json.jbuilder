@@ -1,0 +1,9 @@
+json.id lead_scoring_rule.id
+json.pipeline_id lead_scoring_rule.pipeline_id
+json.name lead_scoring_rule.name
+json.enabled lead_scoring_rule.enabled
+json.condition lead_scoring_rule.condition
+json.points lead_scoring_rule.points
+json.position lead_scoring_rule.position
+json.created_at lead_scoring_rule.created_at
+json.updated_at lead_scoring_rule.updated_at

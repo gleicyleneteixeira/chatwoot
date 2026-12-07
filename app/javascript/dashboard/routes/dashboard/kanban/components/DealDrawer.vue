@@ -69,8 +69,12 @@ const form = ref({
   status: 'open',
   amount: '',
   expected_close_at: '',
+  source: 'other',
+  contact_type: 'individual',
+  company_name: '',
   assignee_id: null,
   custom_attributes: {},
+  value_mode: 'manual',
 });
 
 // Motivos de perda: lista fixa; "Outro" abre um campo de texto livre e o
@@ -228,8 +232,12 @@ const initForm = currentDeal => {
     status: currentDeal?.status || 'open',
     amount: currentDeal ? (currentDeal.amount_in_cents || 0) / 100 : '',
     expected_close_at: currentDeal?.expected_close_at || '',
+    source: currentDeal?.source || 'other',
+    contact_type: currentDeal?.contact_type || 'individual',
+    company_name: currentDeal?.company_name || '',
     assignee_id: currentDeal?.assignee_id || null,
     custom_attributes: { ...(currentDeal?.custom_attributes || {}) },
+    value_mode: currentDeal?.value_mode || 'manual',
   };
   initLostReason(currentDeal);
 };
@@ -237,6 +245,9 @@ const initForm = currentDeal => {
 const loadDealData = () => {
   store.dispatch('kanban/getDealEvents', props.dealId);
   store.dispatch('kanban/getDealNotes', props.dealId);
+  if (store.getters['kanban/getProducts'].length === 0) {
+    store.dispatch('kanban/getProducts').catch(() => {});
+  }
   if (!agents.value?.length) {
     store.dispatch('agents/get');
   }
@@ -276,12 +287,19 @@ const buildPayload = () => {
     priority_level: form.value.priority_level,
     amount_in_cents: Math.round(Number(form.value.amount || 0) * 100),
     expected_close_at: form.value.expected_close_at || null,
+    source: form.value.source,
+    contact_type: form.value.contact_type,
+    company_name:
+      form.value.contact_type === 'company'
+        ? form.value.company_name.trim()
+        : '',
     status: form.value.status,
     lost_reason:
       lostReasonOption.value === 'Outro'
         ? lostReasonOther.value.trim()
         : lostReasonOption.value,
     assignee_id: form.value.assignee_id || null,
+    value_mode: form.value.value_mode,
   };
   // Só envia os valores dos campos que ainda existem no funil; campo
   // limpo some do negócio (a chave não vai no payload).
@@ -314,6 +332,62 @@ const save = async () => {
     useAlert(t('KANBAN.API.ERROR'));
   } finally {
     isSaving.value = false;
+  }
+};
+
+// Produtos vinculados: catálogo da conta (opcional), com soma opcional do
+// valor. O preço do vínculo é o preço do produto na hora do vínculo.
+const products = computed(() =>
+  store.getters['kanban/getProducts'].filter(product => product.active)
+);
+const linkedProducts = computed(() => deal.value?.products || []);
+const unlinkedProducts = computed(() => {
+  const linkedIds = new Set(linkedProducts.value.map(item => item.product_id));
+  return products.value.filter(product => !linkedIds.has(product.id));
+});
+const selectedProductToAdd = ref(null);
+const isLinkingProduct = ref(false);
+
+const valueModeOptions = [
+  { value: 'manual', label: t('KANBAN.PRODUCT_VALUE_MODE_MANUAL') },
+  {
+    value: 'products_sum',
+    label: t('KANBAN.PRODUCT_VALUE_MODE_PRODUCTS_SUM'),
+  },
+];
+
+const formatPrice = cents => {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format((cents || 0) / 100);
+};
+
+const addProduct = async () => {
+  if (!selectedProductToAdd.value) return;
+  isLinkingProduct.value = true;
+  try {
+    await store.dispatch('kanban/addDealProduct', {
+      dealId: props.dealId,
+      product_id: Number(selectedProductToAdd.value),
+      quantity: 1,
+    });
+    selectedProductToAdd.value = null;
+  } catch (error) {
+    useAlert(error.message || t('KANBAN.API.ERROR'));
+  } finally {
+    isLinkingProduct.value = false;
+  }
+};
+
+const removeProduct = async dealProduct => {
+  try {
+    await store.dispatch('kanban/removeDealProduct', {
+      dealId: props.dealId,
+      id: dealProduct.id,
+    });
+  } catch (error) {
+    useAlert(error.message || t('KANBAN.API.ERROR'));
   }
 };
 
@@ -551,6 +625,7 @@ const deleteTask = async event => {
             type="number"
             :label="t('KANBAN.AMOUNT')"
             min="0"
+            :disabled="form.value_mode === 'products_sum'"
           />
           <label
             class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
@@ -581,6 +656,115 @@ const deleteTask = async event => {
             class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
           />
         </label>
+        <div class="border-t border-slate-200 pt-4 dark:border-slate-700">
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {{ t('KANBAN.PRODUCTS') }}
+          </h3>
+          <div class="mt-2 flex flex-col gap-2">
+            <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+              {{ t('KANBAN.PRODUCT_VALUE_MODE') }}
+              <select
+                v-model="form.value_mode"
+                class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option
+                  v-for="option in valueModeOptions"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+            </label>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              {{ t('KANBAN.PRODUCT_VALUE_MODE_HELP') }}
+            </p>
+            <ul v-if="linkedProducts.length > 0" class="flex flex-col gap-2">
+              <li
+                v-for="item in linkedProducts"
+                :key="item.id"
+                class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
+              >
+                <span class="text-slate-800 dark:text-slate-100">
+                  {{ item.product_name }}
+                  <span class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ formatPrice(item.line_total_cents) }}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  class="text-xs font-medium text-red-600 hover:underline"
+                  @click="removeProduct(item)"
+                >
+                  {{ t('KANBAN.PRODUCT_REMOVE') }}
+                </button>
+              </li>
+            </ul>
+            <p
+              v-if="linkedProducts.length > 0"
+              class="text-sm text-slate-600 dark:text-slate-300"
+            >
+              {{ t('KANBAN.PRODUCT_TOTAL') }}:
+              {{ formatPrice(deal.products_total_cents) }}
+            </p>
+            <div v-if="unlinkedProducts.length > 0" class="flex gap-2">
+              <select
+                v-model="selectedProductToAdd"
+                class="min-w-0 flex-1 rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option :value="null">{{ t('KANBAN.PRODUCT_SELECT') }}</option>
+                <option
+                  v-for="product in unlinkedProducts"
+                  :key="product.id"
+                  :value="product.id"
+                >
+                  {{ product.name }} — {{ formatPrice(product.amount) }}
+                </option>
+              </select>
+              <button
+                type="button"
+                :disabled="!selectedProductToAdd || isLinkingProduct"
+                class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+                @click="addProduct"
+              >
+                {{ t('KANBAN.PRODUCT_ADD') }}
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <label
+            class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+          >
+            {{ t('KANBAN.DEAL_SOURCE') }}
+            <select
+              v-model="form.source"
+              class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="inbound">{{ t('KANBAN.DEAL_SOURCE_INBOUND') }}</option>
+              <option value="outbound">{{ t('KANBAN.DEAL_SOURCE_OUTBOUND') }}</option>
+              <option value="other">{{ t('KANBAN.DEAL_SOURCE_OTHER') }}</option>
+            </select>
+          </label>
+          <label
+            class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
+          >
+            {{ t('KANBAN.CONTACT_TYPE') }}
+            <select
+              v-model="form.contact_type"
+              class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="individual">{{ t('KANBAN.CONTACT_TYPE_INDIVIDUAL') }}</option>
+              <option value="company">{{ t('KANBAN.CONTACT_TYPE_COMPANY') }}</option>
+            </select>
+          </label>
+        </div>
+        <Input
+          v-if="form.contact_type === 'company'"
+          v-model="form.company_name"
+          :label="t('KANBAN.COMPANY_NAME')"
+          :placeholder="t('KANBAN.COMPANY_NAME_PLACEHOLDER')"
+        />
         <div
           v-if="customFieldDefinitions.length > 0"
           class="flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-700"

@@ -5,6 +5,9 @@ import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
+import Switch from 'dashboard/components-next/switch/Switch.vue';
+import KanbanConditionRow from './KanbanConditionRow.vue';
+import PipelineAutomationModal from './PipelineAutomationModal.vue';
 
 const props = defineProps({
   pipeline: {
@@ -12,6 +15,10 @@ const props = defineProps({
     required: true,
   },
   stages: {
+    type: Array,
+    default: () => [],
+  },
+  agents: {
     type: Array,
     default: () => [],
   },
@@ -70,6 +77,216 @@ const fieldTypeOptions = [
 const fieldTypeLabel = type =>
   fieldTypeOptions.find(option => option.value === type)?.label || type;
 
+// Origem do funil: nulo serve todas; 'inbound' ou 'outbound' marca o
+// funil daquela origem (negócio novo ali já nasce com a origem).
+const pipelineSource = ref(props.pipeline.source || '');
+const isSavingSource = ref(false);
+
+const sourceOptions = [
+  { value: '', label: t('KANBAN.PIPELINE_SOURCE_ALL') },
+  { value: 'inbound', label: t('KANBAN.PIPELINE_SOURCE_INBOUND') },
+  { value: 'outbound', label: t('KANBAN.PIPELINE_SOURCE_OUTBOUND') },
+];
+
+const savePipelineSource = async () => {
+  isSavingSource.value = true;
+  try {
+    await store.dispatch('kanban/updatePipeline', {
+      id: props.pipeline.id,
+      source: pipelineSource.value || null,
+    });
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    isSavingSource.value = false;
+  }
+};
+
+// Automações do funil: regras com gatilho, condições e ações.
+const automations = computed(() =>
+  store.getters['kanban/getPipelineAutomations'](props.pipeline.id)
+);
+const showAutomationModal = ref(false);
+const editingAutomation = ref(null);
+const automationsSectionRef = ref(null);
+
+const automationTriggerLabel = trigger =>
+  t(`KANBAN.AUTOMATION_RULE_TRIGGER_${String(trigger).toUpperCase()}`);
+
+const onNewAutomation = () => {
+  editingAutomation.value = null;
+  showAutomationModal.value = true;
+};
+
+const onEditAutomation = automation => {
+  editingAutomation.value = automation;
+  showAutomationModal.value = true;
+};
+
+const onAutomationSaved = () => {
+  showAutomationModal.value = false;
+  editingAutomation.value = null;
+};
+
+const onToggleAutomation = async automation => {
+  try {
+    await store.dispatch('kanban/updatePipelineAutomation', {
+      pipelineId: props.pipeline.id,
+      id: automation.id,
+      enabled: !automation.enabled,
+    });
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const onRequestDeleteAutomation = automation => {
+  askConfirm({
+    title: automation.name,
+    description: t('KANBAN.AUTOMATION_RULE_DELETE_CONFIRM'),
+    action: () =>
+      store.dispatch('kanban/deletePipelineAutomation', {
+        pipelineId: props.pipeline.id,
+        id: automation.id,
+      }),
+  });
+};
+
+// Pontuação do lead: limites quente/morno + regras (condição + pontos).
+const scoringRules = computed(() =>
+  store.getters['kanban/getLeadScoringRules'](props.pipeline.id)
+);
+const scoringSectionRef = ref(null);
+const hotThreshold = ref(props.pipeline.score_hot_threshold ?? 50);
+const warmThreshold = ref(props.pipeline.score_warm_threshold ?? 20);
+const isSavingThresholds = ref(false);
+
+const scoringForm = ref({
+  id: null,
+  name: '',
+  condition: { field: 'stage_id', operator: 'eq', value: '' },
+  points: 10,
+});
+const isSavingScoringRule = ref(false);
+
+const conditionFieldLabel = field => {
+  const map = {
+    stage_id: 'AUTOMATION_RULE_CONDITION_FIELD_STAGE',
+    status: 'AUTOMATION_RULE_CONDITION_FIELD_STATUS',
+    priority_level: 'AUTOMATION_RULE_CONDITION_FIELD_PRIORITY',
+    amount: 'AUTOMATION_RULE_CONDITION_FIELD_AMOUNT',
+    assignee_id: 'AUTOMATION_RULE_CONDITION_FIELD_ASSIGNEE',
+    age_days: 'AUTOMATION_RULE_CONDITION_FIELD_AGE_DAYS',
+    stalled_days: 'AUTOMATION_RULE_CONDITION_FIELD_STALLED_DAYS',
+    has_reply: 'AUTOMATION_RULE_CONDITION_FIELD_HAS_REPLY',
+    tasks_done_count: 'AUTOMATION_RULE_CONDITION_FIELD_TASKS_DONE_COUNT',
+  };
+  return t(`KANBAN.${map[field] || 'AUTOMATION_RULE_CONDITION_FIELD'}`);
+};
+
+const conditionSummary = rule => {
+  const condition = rule.condition || {};
+  if (!condition.field) return '';
+  const operator = t(
+    `KANBAN.AUTOMATION_RULE_CONDITION_OPERATOR_${String(
+      condition.operator || 'eq'
+    ).toUpperCase()}`
+  );
+  return `${conditionFieldLabel(condition.field)} ${operator} ${condition.value ?? ''}`;
+};
+
+const saveThresholds = async () => {
+  const hot = Number(hotThreshold.value) || 0;
+  const warm = Number(warmThreshold.value) || 0;
+  isSavingThresholds.value = true;
+  try {
+    await store.dispatch('kanban/updatePipeline', {
+      id: props.pipeline.id,
+      score_hot_threshold: hot,
+      score_warm_threshold: warm,
+    });
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    isSavingThresholds.value = false;
+  }
+};
+
+const resetScoringForm = () => {
+  scoringForm.value = {
+    id: null,
+    name: '',
+    condition: { field: 'stage_id', operator: 'eq', value: '' },
+    points: 10,
+  };
+};
+
+const editScoringRule = rule => {
+  scoringForm.value = {
+    id: rule.id,
+    name: rule.name || '',
+    condition: { ...(rule.condition || {}) },
+    points: rule.points || 0,
+  };
+};
+
+const onToggleScoringRule = async rule => {
+  try {
+    await store.dispatch('kanban/updateLeadScoringRule', {
+      pipelineId: props.pipeline.id,
+      id: rule.id,
+      enabled: !rule.enabled,
+    });
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+const saveScoringRule = async () => {
+  const name = scoringForm.value.name.trim();
+  if (!name || !scoringForm.value.condition.field) {
+    useAlert(t('KANBAN.API.ERROR'));
+    return;
+  }
+  isSavingScoringRule.value = true;
+  try {
+    const payload = {
+      name,
+      condition: { ...scoringForm.value.condition },
+      points: Number(scoringForm.value.points) || 0,
+    };
+    if (scoringForm.value.id) {
+      await store.dispatch('kanban/updateLeadScoringRule', {
+        pipelineId: props.pipeline.id,
+        id: scoringForm.value.id,
+        ...payload,
+      });
+    } else {
+      await store.dispatch('kanban/createLeadScoringRule', {
+        pipelineId: props.pipeline.id,
+        ...payload,
+      });
+    }
+    resetScoringForm();
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    isSavingScoringRule.value = false;
+  }
+};
+
+const onRequestDeleteScoringRule = rule => {
+  askConfirm({
+    title: rule.name,
+    description: t('KANBAN.LEAD_SCORING_DELETE_CONFIRM'),
+    action: () =>
+      store.dispatch('kanban/deleteLeadScoringRule', {
+        pipelineId: props.pipeline.id,
+        id: rule.id,
+      }),
+  });
+};
+
 // Exibição no card: tudo visível por padrão, só desliga o desmarcado.
 const displayOptions = computed(() => [
   { key: 'amount', label: t('KANBAN.CARD_DISPLAY_AMOUNT') },
@@ -104,10 +321,14 @@ watch(displayOptions, initCardDisplay);
 onMounted(() => {
   dialogRef.value?.open?.();
   initCardDisplay();
-  if (props.initialSection === 'custom-fields') {
-    nextTick(() =>
-      customFieldsSectionRef.value?.scrollIntoView({ block: 'start' })
-    );
+  const sectionRefs = {
+    'custom-fields': customFieldsSectionRef,
+    automations: automationsSectionRef,
+    scoring: scoringSectionRef,
+  };
+  const target = sectionRefs[props.initialSection];
+  if (target) {
+    nextTick(() => target.value?.scrollIntoView({ block: 'start' }));
   }
 });
 
@@ -343,6 +564,25 @@ const saveCardDisplay = async () => {
             {{ t('KANBAN.SAVE') }}
           </button>
         </div>
+        <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+          {{ t('KANBAN.PIPELINE_SOURCE') }}
+          <select
+            v-model="pipelineSource"
+            class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            @change="savePipelineSource"
+          >
+            <option
+              v-for="option in sourceOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+          <span class="text-xs font-normal text-slate-500 dark:text-slate-400">
+            {{ t('KANBAN.PIPELINE_SOURCE_HELP') }}
+          </span>
+        </label>
         <div>
           <p class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-200">
             {{ t('KANBAN.STAGES_ORDER') }}
@@ -406,6 +646,196 @@ const saveCardDisplay = async () => {
           <p v-if="!canDeletePipeline" class="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {{ t('KANBAN.DELETE_PIPELINE_BLOCKED') }}
           </p>
+        </div>
+      </section>
+
+      <section
+        ref="automationsSectionRef"
+        class="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"
+      >
+        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          {{ t('KANBAN.AUTOMATION_RULES') }}
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.AUTOMATION_RULES_HELP') }}
+        </p>
+        <ul v-if="automations.length > 0" class="flex flex-col gap-1">
+          <li
+            v-for="automation in automations"
+            :key="automation.id"
+            class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
+          >
+            <span class="min-w-0">
+              <span class="block truncate font-medium text-slate-800 dark:text-slate-100">
+                {{ automation.name }}
+              </span>
+              <span class="block truncate text-xs text-slate-500 dark:text-slate-400">
+                {{ automationTriggerLabel(automation.trigger) }}
+              </span>
+            </span>
+            <span class="flex shrink-0 items-center gap-1">
+              <Switch
+                :model-value="automation.enabled"
+                :title="
+                  automation.enabled
+                    ? t('KANBAN.AUTOMATION_RULE_ENABLED')
+                    : t('KANBAN.AUTOMATION_RULE_DISABLED')
+                "
+                @update:model-value="onToggleAutomation(automation)"
+              />
+              <button
+                type="button"
+                class="text-xs font-medium text-woot-500 hover:underline"
+                @click="onEditAutomation(automation)"
+              >
+                {{ t('KANBAN.EDIT') }}
+              </button>
+              <button
+                type="button"
+                class="text-xs font-medium text-red-600 hover:underline"
+                @click="onRequestDeleteAutomation(automation)"
+              >
+                {{ t('KANBAN.DELETE') }}
+              </button>
+            </span>
+          </li>
+        </ul>
+        <p v-else class="text-sm text-slate-400 dark:text-slate-500">
+          {{ t('KANBAN.AUTOMATION_RULE_NO_RULES') }}
+        </p>
+        <div>
+          <button
+            type="button"
+            class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600"
+            @click="onNewAutomation"
+          >
+            {{ t('KANBAN.AUTOMATION_RULE_NEW') }}
+          </button>
+        </div>
+      </section>
+
+      <section
+        ref="scoringSectionRef"
+        class="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"
+      >
+        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          {{ t('KANBAN.LEAD_SCORING') }}
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.LEAD_SCORING_HELP') }}
+        </p>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+            {{ t('KANBAN.LEAD_SCORING_HOT_THRESHOLD') }}
+            <input
+              v-model.number="hotThreshold"
+              type="number"
+              min="0"
+              class="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+            {{ t('KANBAN.LEAD_SCORING_WARM_THRESHOLD') }}
+            <input
+              v-model.number="warmThreshold"
+              type="number"
+              min="0"
+              class="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </label>
+          <button
+            type="button"
+            :disabled="isSavingThresholds"
+            class="rounded-lg bg-woot-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+            @click="saveThresholds"
+          >
+            {{ t('KANBAN.SAVE') }}
+          </button>
+          <span class="text-xs text-slate-500 dark:text-slate-400">
+            {{ t('KANBAN.LEAD_SCORING_THRESHOLD_HELP') }}
+          </span>
+        </div>
+        <ul v-if="scoringRules.length > 0" class="flex flex-col gap-1">
+          <li
+            v-for="rule in scoringRules"
+            :key="rule.id"
+            class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800"
+          >
+            <span class="min-w-0">
+              <span class="block truncate font-medium text-slate-800 dark:text-slate-100">
+                {{ rule.name }}
+                <span class="ml-1 rounded-full bg-woot-100 px-2 py-0.5 text-xs font-medium text-woot-700 dark:bg-woot-900/60 dark:text-woot-200">
+                  +{{ rule.points }} {{ t('KANBAN.LEAD_SCORING_POINTS') }}
+                </span>
+              </span>
+              <span class="block truncate text-xs text-slate-500 dark:text-slate-400">
+                {{ conditionSummary(rule) }}
+              </span>
+            </span>
+            <span class="flex shrink-0 items-center gap-1">
+              <Switch
+                :model-value="rule.enabled"
+                @update:model-value="onToggleScoringRule(rule)"
+              />
+              <button
+                type="button"
+                class="text-xs font-medium text-woot-500 hover:underline"
+                @click="editScoringRule(rule)"
+              >
+                {{ t('KANBAN.EDIT') }}
+              </button>
+              <button
+                type="button"
+                class="text-xs font-medium text-red-600 hover:underline"
+                @click="onRequestDeleteScoringRule(rule)"
+              >
+                {{ t('KANBAN.DELETE') }}
+              </button>
+            </span>
+          </li>
+        </ul>
+        <p v-else class="text-sm text-slate-400 dark:text-slate-500">
+          {{ t('KANBAN.LEAD_SCORING_NO_RULES') }}
+        </p>
+        <div class="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+          <Input
+            v-model="scoringForm.name"
+            :label="t('KANBAN.LEAD_SCORING_RULE_NAME')"
+            :placeholder="t('KANBAN.LEAD_SCORING_RULE_NAME_PLACEHOLDER')"
+          />
+          <KanbanConditionRow
+            :condition="scoringForm.condition"
+            :stages="orderedStages"
+            :agents="agents"
+            @update="scoringForm.condition = $event"
+            @remove="scoringForm.condition = { field: 'stage_id', operator: 'eq', value: '' }"
+          />
+          <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+            {{ t('KANBAN.LEAD_SCORING_POINTS') }}
+            <input
+              v-model.number="scoringForm.points"
+              type="number"
+              class="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </label>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              :disabled="isSavingScoringRule"
+              class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+              @click="saveScoringRule"
+            >
+              {{ scoringForm.id ? t('KANBAN.SAVE') : t('KANBAN.LEAD_SCORING_ADD_RULE') }}
+            </button>
+            <button
+              v-if="scoringForm.id"
+              type="button"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="resetScoringForm"
+            >
+              {{ t('KANBAN.CANCEL') }}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -566,4 +996,14 @@ const saveCardDisplay = async () => {
       @confirm="onConfirmDialog"
     />
   </Dialog>
+  <PipelineAutomationModal
+    v-if="showAutomationModal"
+    :pipeline="pipeline"
+    :stages="orderedStages"
+    :custom-field-definitions="definitions"
+    :agents="agents"
+    :rule="editingAutomation"
+    @close="showAutomationModal = false"
+    @saved="onAutomationSaved"
+  />
 </template>

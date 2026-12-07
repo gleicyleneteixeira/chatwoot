@@ -50,6 +50,18 @@ const formatAmount = cents =>
     currency: 'BRL',
   }).format((cents || 0) / 100);
 
+// LTV do contato: soma dos negócios ganhos dele (todos os funis, pois
+// a lista aqui já traz todos os negócios do contato).
+const lifetimeValue = computed(() =>
+  deals.value
+    .filter(deal => deal.status === 'won')
+    .reduce((total, deal) => total + (deal.amount_in_cents || 0), 0)
+);
+
+const wonDealsCount = computed(
+  () => deals.value.filter(deal => deal.status === 'won').length
+);
+
 const statusLabel = deal => {
   if (deal.status === 'won') return t('KANBAN.STATUS_WON');
   if (deal.status === 'lost') return t('KANBAN.STATUS_LOST');
@@ -154,6 +166,17 @@ onMounted(loadDeals);
       {{ $t('KANBAN.LOADING') }}
     </div>
     <template v-else-if="deals.length">
+      <p
+        v-if="wonDealsCount > 0"
+        class="text-sm text-n-slate-11"
+      >
+        {{ $t('KANBAN.LTV') }}:
+        <span class="font-semibold text-n-slate-12">
+          {{ formatAmount(lifetimeValue) }}
+        </span>
+        ·
+        {{ $t('KANBAN.LTV_WON_DEALS', { count: wonDealsCount }) }}
+      </p>
       <div
         v-for="deal in deals"
         :key="deal.id"

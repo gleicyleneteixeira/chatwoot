@@ -37,9 +37,12 @@ class Api::V1::Accounts::CampaignsController < Api::V1::Accounts::BaseController
   end
 
   def campaign_params
-    fields = [:title, :description, :message, :enabled, :trigger_only_during_business_hours, :inbox_id, :sender_id, :scheduled_at]
+    fields = [:title, :description, :message, :enabled, :trigger_only_during_business_hours, :inbox_id, :sender_id,
+              :scheduled_at, :interval_between_messages_seconds, :interval_between_contacts_seconds, :randomize_sender]
     fields << { trigger_rules: {} }
     fields << { template_params: {} }
+    fields << { sender_inbox_ids: [] }
+    fields << { message_steps: [:kind, :content, :media_blob_signed_id] }
     inbox_id = params[:inbox_id] || params.dig(:campaign, :inbox_id)
     fields << if Inbox.find_by(id: inbox_id)&.channel.try(:provider) == 'unoapi'
                 { audience: [:type, :id, :name, :phone_number, :identifier, :due_at, :value, :scheduled_at, :email, :wait_for_seconds] }
@@ -48,7 +51,7 @@ class Api::V1::Accounts::CampaignsController < Api::V1::Accounts::BaseController
               end
     fields << :media
     permitted = params.require(:campaign).permit(fields)
-    [:audience, :template_params, :trigger_rules].each do |key|
+    [:audience, :template_params, :trigger_rules, :message_steps, :sender_inbox_ids].each do |key|
       next unless permitted[key].is_a?(String)
 
       begin
@@ -70,7 +73,12 @@ class Api::V1::Accounts::CampaignsController < Api::V1::Accounts::BaseController
       'inbox_id',
       'sender_id',
       'scheduled_at',
-      'campaign_type'
+      'campaign_type',
+      'interval_between_messages_seconds',
+      'interval_between_contacts_seconds',
+      'randomize_sender',
+      'sender_inbox_ids',
+      'message_steps'
     )
     base['template_params'] = @campaign.template_params
     base['trigger_rules'] = @campaign.trigger_rules

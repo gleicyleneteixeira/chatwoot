@@ -176,6 +176,40 @@
             "PLACEHOLDER": "Enter the WhatsApp message content",
             "ERROR": "Message is required"
           },
+          "SEQUENCE": {
+            "LABEL": "Message sequence",
+            "HELP": "After the first message, send more messages to the same contact, in order. Each extra message can be text or an image.",
+            "ADD_STEP": "Add message",
+            "STEP": "Message {NUMBER}",
+            "STEP_TEXT": "Text",
+            "STEP_IMAGE": "Image",
+            "STEP_MESSAGE_LABEL": "Message",
+            "STEP_MESSAGE_PLACEHOLDER": "Enter the message content",
+            "STEP_CAPTION_LABEL": "Image caption (optional)",
+            "STEP_CAPTION_PLACEHOLDER": "Enter the image caption",
+            "STEP_MEDIA_LABEL": "Image",
+            "STEP_MEDIA_BUTTON": "Attach image",
+            "REMOVE": "Remove"
+          },
+          "INTERVAL_MESSAGES": {
+            "LABEL": "Interval between messages (seconds)",
+            "PLACEHOLDER": "E.g. 30",
+            "HELP": "Wait between one sequence message and the next for the same contact. Default: 30 seconds."
+          },
+          "INTERVAL_CONTACTS": {
+            "LABEL": "Interval between contacts (seconds)",
+            "PLACEHOLDER": "E.g. 60",
+            "HELP": "Time between sending to one contact and the next. When empty, the system uses a random interval between 10 and 180 seconds."
+          },
+          "RANDOMIZE_SENDER": {
+            "LABEL": "Randomize the sender number",
+            "HELP": "When on, each contact receives the campaign from one of the numbers selected below, picked at random. When off, everyone receives it from the inbox number above."
+          },
+          "SENDER_INBOXES": {
+            "LABEL": "Sender numbers",
+            "PLACEHOLDER": "Select the numbers",
+            "HELP": "WhatsApp (Unoapi) inboxes to pick the sender from at random."
+          },
           "TEMPLATE": {
             "LABEL": "WhatsApp Template",
             "PLACEHOLDER": "Select a template",
