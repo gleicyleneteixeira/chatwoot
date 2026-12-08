@@ -15,6 +15,7 @@ export const INBOX_FEATURE_MAP = {
     INBOX_TYPES.WHATSAPP,
     INBOX_TYPES.TELEGRAM,
     INBOX_TYPES.TIKTOK,
+    INBOX_TYPES.TIKTOK_LITE,
     INBOX_TYPES.API,
     INBOX_TYPES.NOTIFICA_ME,
   ],
@@ -24,6 +25,7 @@ export const INBOX_FEATURE_MAP = {
     INBOX_TYPES.WHATSAPP,
     INBOX_TYPES.TELEGRAM,
     INBOX_TYPES.TIKTOK,
+    INBOX_TYPES.TIKTOK_LITE,
     INBOX_TYPES.API,
     INBOX_TYPES.NOTIFICA_ME,
   ],
@@ -44,7 +46,9 @@ export default {
       return this.isAnEmailChannel && this.inbox.provider === 'google';
     },
     isAPIInbox() {
-      return this.channelType === INBOX_TYPES.API;
+      return [INBOX_TYPES.API, INBOX_TYPES.TIKTOK_LITE].includes(
+        this.channelType
+      );
     },
     isATwitterInbox() {
       return this.channelType === INBOX_TYPES.TWITTER;

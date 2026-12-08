@@ -112,6 +112,7 @@ module Api::V1::InboxesHelper
       'telegram' => Current.account.telegram_channels,
       'whatsapp' => Current.account.whatsapp_channels,
       'sms' => Current.account.sms_channels,
+      'tiktok_lite' => Current.account.tiktok_lite_channels,
       'internal' => Current.account.internal_channels
     }[permitted_params[:channel][:type]]
   end

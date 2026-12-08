@@ -11,6 +11,7 @@ import Line from './channels/Line.vue';
 import Telegram from './channels/Telegram.vue';
 import Instagram from './channels/Instagram.vue';
 import Tiktok from './channels/Tiktok.vue';
+import TiktokLite from './channels/TiktokLite.vue';
 import NotificaMe from './channels/NotificaMe.vue';
 import Voice from './channels/Voice.vue';
 import Internal from './channels/Internal.vue';
@@ -27,6 +28,7 @@ const channelViewList = {
   telegram: Telegram,
   instagram: Instagram,
   tiktok: Tiktok,
+  tiktok_lite: TiktokLite,
   notifica_me: NotificaMe,
   internal: Internal,
   voice: Voice,

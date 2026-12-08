@@ -22,6 +22,7 @@ export const INBOX_FEATURE_MAP = {
     INBOX_TYPES.WHATSAPP,
     INBOX_TYPES.TELEGRAM,
     INBOX_TYPES.TIKTOK,
+    INBOX_TYPES.TIKTOK_LITE,
     INBOX_TYPES.API,
   ],
   [INBOX_FEATURES.REPLY_TO_OUTGOING]: [
@@ -30,6 +31,7 @@ export const INBOX_FEATURE_MAP = {
     INBOX_TYPES.WHATSAPP,
     INBOX_TYPES.TELEGRAM,
     INBOX_TYPES.TIKTOK,
+    INBOX_TYPES.TIKTOK_LITE,
     INBOX_TYPES.API,
   ],
 };
@@ -56,7 +58,9 @@ export const useInbox = (inboxId = null) => {
   });
 
   const isAPIInbox = computed(() => {
-    return channelType.value === INBOX_TYPES.API;
+    return [INBOX_TYPES.API, INBOX_TYPES.TIKTOK_LITE].includes(
+      channelType.value
+    );
   });
 
   const isAFacebookInbox = computed(() => {

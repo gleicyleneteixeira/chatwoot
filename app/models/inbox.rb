@@ -149,7 +149,11 @@ class Inbox < ApplicationRecord
   end
 
   def api?
-    channel_type == 'Channel::Api'
+    ['Channel::Api', 'Channel::TiktokLite'].include?(channel_type)
+  end
+
+  def tiktok_lite?
+    channel_type == 'Channel::TiktokLite'
   end
 
   def email?

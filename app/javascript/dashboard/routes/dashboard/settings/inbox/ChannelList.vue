@@ -106,6 +106,13 @@ const channelList = computed(() => {
     });
   }
 
+  channels.push({
+    key: 'tiktok_lite',
+    title: t('INBOX_MGMT.ADD.AUTH.CHANNEL.TIKTOK_LITE.TITLE'),
+    description: t('INBOX_MGMT.ADD.AUTH.CHANNEL.TIKTOK_LITE.DESCRIPTION'),
+    icon: 'i-woot-tiktok',
+  });
+
   return channels;
 });
 

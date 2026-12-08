@@ -67,6 +67,37 @@
         "ERROR_MESSAGE": "Ocorreu um erro ao conectar com o TikTok, por favor, tente novamente",
         "ERROR_AUTH": "Ocorreu um erro ao conectar com o TikTok, por favor, tente novamente"
       },
+      "TIKTOK_LITE": {
+        "TITLE": "Canal TikTok Lite",
+        "DESC": "Conecte o TikTok com a ponte robô: não precisa de conta business nem de app de desenvolvedor. As mensagens chegam aqui como no WhatsApp — DMs e comentários, com as respostas voltando para o TikTok.",
+        "CHANNEL_NAME": {
+          "LABEL": "Nome do Canal",
+          "PLACEHOLDER": "Por favor, insira um nome de canal",
+          "ERROR": "Este campo é obrigatório"
+        },
+        "BRIDGE_URL": {
+          "LABEL": "URL da ponte",
+          "PLACEHOLDER": "https://tiktok-ponte.bigcreditos.com.br",
+          "SUBTITLE": "Endereço da sua ponte do TikTok (a página que mostra o QR code).",
+          "ERROR": "Informe uma URL válida começando com http"
+        },
+        "STATUS_TOKEN": {
+          "LABEL": "Token da página de status (opcional)",
+          "PLACEHOLDER": "Token de status da ponte",
+          "SUBTITLE": "Token que abre a página de status da ponte. Com ele, o link abaixo abre o QR code direto."
+        },
+        "SUBMIT_BUTTON": "Criar canal TikTok Lite",
+        "CREATED_TITLE": "Canal TikTok Lite criado",
+        "CREATED_DESC": "Copie esses valores — a ponte precisa da webhook URL, e o identifier e o secret identificam esta caixa. Depois abra a página de status e escaneie o QR code com o TikTok no celular.",
+        "WEBHOOK_URL_LABEL": "Webhook URL",
+        "IDENTIFIER_LABEL": "Identifier da caixa",
+        "SECRET_LABEL": "Secret",
+        "STATUS_LINK_LABEL": "Página de status da ponte (QR code)",
+        "STATUS_LINK_HINT": "Adicione o token de status na URL da ponte para abrir o QR code direto: {url}?token=SEU_TOKEN",
+        "CONTINUE_BUTTON": "Adicionar agentes e concluir",
+        "COPIED": "Copiado para a área de transferência",
+        "ERROR_MESSAGE": "Não foi possível salvar o canal TikTok Lite"
+      },
       "TWITTER": {
         "HELP": "Para adicionar seu perfil do Twitter como um canal, você precisa autenticar seu perfil do Twitter clicando em 'Entrar com o Twitter' ",
         "ERROR_MESSAGE": "Houve um erro ao conectar com o Twitter, por favor, tente novamente",
@@ -775,6 +806,10 @@
           "TIKTOK": {
             "TITLE": "TikTok",
             "DESCRIPTION": "Conecte sua conta do TikTok"
+          },
+          "TIKTOK_LITE": {
+            "TITLE": "TikTok Lite",
+            "DESCRIPTION": "Leia e responda DMs e comentários do TikTok com o robô (login por QR, sem API oficial)"
           },
           "VOICE": {
             "TITLE": "Voz",
