@@ -6,6 +6,8 @@ module AiHub
   # sem as 3 envs ACTIVE_RECORD_ENCRYPTION_* o hub recusa salvar (ver validação
   # abaixo e o aviso na tela). A chave nunca é devolvida inteira pela API.
   class Credential < ApplicationRecord
+    self.table_name = 'ai_hub_credentials'
+
     PROVIDERS = {
       'openrouter' => 'https://openrouter.ai/api/v1',
       'groq' => 'https://api.groq.com/openai/v1',

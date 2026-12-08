@@ -5,6 +5,8 @@ module AiHub
   # insistir num modelo morto: depois de 3 falhas seguidas, o modelo entra
   # em cooldown de 15 minutos e sai da fila até lá.
   class ModelStat < ApplicationRecord
+    self.table_name = 'ai_hub_model_stats'
+
     COOLDOWN_FAILURES = 3
     COOLDOWN_WINDOW = 15.minutes
 

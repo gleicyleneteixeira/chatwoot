@@ -5,6 +5,8 @@ module AiHub
   # `is_free` e `context_window` são o que o roteador usa para escolher:
   # só gratuitos entram na rota do v1, e a janela decide se a chamada cabe.
   class Model < ApplicationRecord
+    self.table_name = 'ai_hub_models'
+
     belongs_to :credential, class_name: 'AiHub::Credential', foreign_key: :credential_id
 
     validates :model_id, presence: true, uniqueness: { scope: :credential_id }
