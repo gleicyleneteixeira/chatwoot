@@ -365,6 +365,29 @@ export const actions = {
       throw new Error(error);
     }
   },
+  retryTiktokLiteRegistration: async (_, inboxId) => {
+    const response = await InboxesAPI.retryTiktokLiteRegistration(inboxId);
+    return response.data.bridge_registration_status;
+  },
+  getTiktokLiteLoginState: async (_, inboxId) => {
+    const response = await InboxesAPI.getTiktokLiteLoginState(inboxId);
+    return response.data;
+  },
+  requestTiktokLiteLoginQr: async (_, inboxId) => {
+    const response = await InboxesAPI.requestTiktokLiteLoginQr(inboxId);
+    return response.data.ok;
+  },
+  submitTiktokLiteLoginCode: async (_, { inboxId, code }) => {
+    const response = await InboxesAPI.submitTiktokLiteLoginCode(
+      inboxId,
+      code
+    );
+    return response.data.ok;
+  },
+  submitTiktokLiteLoginTap: async (_, { inboxId, tap }) => {
+    const response = await InboxesAPI.submitTiktokLiteLoginTap(inboxId, tap);
+    return response.data.ok;
+  },
   createCSATTemplate: async (_, { inboxId, template }) => {
     const response = await InboxesAPI.createCSATTemplate(inboxId, template);
     return response.data;

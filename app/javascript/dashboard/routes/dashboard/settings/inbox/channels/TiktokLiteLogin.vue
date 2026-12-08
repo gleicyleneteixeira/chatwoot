@@ -1,0 +1,360 @@
+<script setup>
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useStore } from 'dashboard/composables/store';
+import { useAlert } from 'dashboard/composables';
+import InboxesAPI from 'dashboard/api/inboxes';
+import NextButton from 'dashboard/components-next/button/Button.vue';
+
+const props = defineProps({
+  inboxId: {
+    type: Number,
+    required: true,
+  },
+});
+
+const POLL_INTERVAL_MS = 3000;
+
+const { t } = useI18n();
+const store = useStore();
+
+const loginState = ref(null);
+const bridgeError = ref(false);
+const isRequestingQr = ref(false);
+const isSendingCode = ref(false);
+const isSendingTap = ref(false);
+const code = ref('');
+const puzzleKey = ref(0);
+const puzzleLoadError = ref(false);
+const dragging = ref(false);
+const dragStart = ref(null);
+const dragMarker = ref({ x: 0, y: 0 });
+
+let pollTimer = null;
+
+const state = computed(() => loginState.value?.state || '');
+const username = computed(() => loginState.value?.username || '');
+const qrImage = computed(() => loginState.value?.qr_image || '');
+const prompt = computed(() => loginState.value?.prompt || {});
+const promptLines = computed(() => prompt.value.lines || []);
+const isConnected = computed(() => state.value === 'open');
+// O TikTok nem sempre marca needs_code (ex.: código de 6 dígitos por
+// e-mail): em estado "verify" o código é o caminho real, então o campo
+// aparece sempre nesse estado.
+const showCodeField = computed(
+  () => state.value === 'verify' || prompt.value.needs_code
+);
+const showPuzzle = computed(
+  () => prompt.value.captcha || prompt.value.has_screenshot
+);
+const puzzleUrl = computed(
+  () =>
+    `${InboxesAPI.tiktokLiteLoginPuzzleUrl(props.inboxId)}?v=${puzzleKey.value}`
+);
+// Marker position is only known while dragging, so it is placed with a
+// dynamic transform (the one styling exception in this component).
+const markerStyle = computed(() => ({
+  transform: `translate(${dragMarker.value.x}px, ${dragMarker.value.y}px) translate(-50%, -50%)`,
+}));
+
+const stopPolling = () => {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+};
+
+const fetchState = async () => {
+  try {
+    const data = await store.dispatch(
+      'inboxes/getTiktokLiteLoginState',
+      props.inboxId
+    );
+    bridgeError.value = Boolean(data.error);
+    loginState.value = data.error ? null : data;
+    if (data.state === 'open') {
+      stopPolling();
+    }
+  } catch (error) {
+    bridgeError.value = true;
+  }
+};
+
+const startPolling = () => {
+  stopPolling();
+  pollTimer = setInterval(fetchState, POLL_INTERVAL_MS);
+};
+
+const requestQr = async () => {
+  isRequestingQr.value = true;
+  try {
+    const ok = await store.dispatch(
+      'inboxes/requestTiktokLiteLoginQr',
+      props.inboxId
+    );
+    if (!ok) {
+      useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.QR_ERROR'));
+      return;
+    }
+    await fetchState();
+  } finally {
+    isRequestingQr.value = false;
+  }
+};
+
+const submitCode = async () => {
+  if (!code.value.trim()) return;
+  isSendingCode.value = true;
+  try {
+    const ok = await store.dispatch('inboxes/submitTiktokLiteLoginCode', {
+      inboxId: props.inboxId,
+      code: code.value.trim(),
+    });
+    if (!ok) {
+      useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_ERROR'));
+      return;
+    }
+    code.value = '';
+    await fetchState();
+  } finally {
+    isSendingCode.value = false;
+  }
+};
+
+const retryPuzzleImage = () => {
+  puzzleLoadError.value = false;
+  puzzleKey.value += 1;
+};
+
+const dragPoint = event => {
+  const rect = event.currentTarget.getBoundingClientRect();
+  return {
+    x: Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1),
+    y: Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1),
+    px: event.clientX - rect.left,
+    py: event.clientY - rect.top,
+  };
+};
+
+const onDragStart = event => {
+  event.currentTarget.setPointerCapture(event.pointerId);
+  const point = dragPoint(event);
+  dragging.value = true;
+  dragStart.value = { x: point.x, y: point.y };
+  dragMarker.value = { x: point.px, y: point.py };
+};
+
+const onDragMove = event => {
+  if (!dragging.value) return;
+  const point = dragPoint(event);
+  dragMarker.value = { x: point.px, y: point.py };
+};
+
+const onDragEnd = async event => {
+  if (!dragging.value || !dragStart.value) return;
+  dragging.value = false;
+  const point = dragPoint(event);
+  isSendingTap.value = true;
+  try {
+    const ok = await store.dispatch('inboxes/submitTiktokLiteLoginTap', {
+      inboxId: props.inboxId,
+      tap: {
+        x: dragStart.value.x,
+        y: dragStart.value.y,
+        x2: point.x,
+        y2: point.y,
+      },
+    });
+    if (!ok) {
+      useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.TAP_ERROR'));
+      return;
+    }
+    await fetchState();
+    // O TikTok pode trocar o quebra-cabeça depois de um arrastar: buscar
+    // a imagem de novo para não mostrar a foto velha na próxima tentativa.
+    puzzleKey.value += 1;
+    puzzleLoadError.value = false;
+  } finally {
+    isSendingTap.value = false;
+    dragStart.value = null;
+  }
+};
+
+onMounted(async () => {
+  await fetchState();
+  if (!isConnected.value) {
+    startPolling();
+  }
+});
+
+onBeforeUnmount(stopPolling);
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <h3 class="text-sm font-medium text-n-slate-12">
+      {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.TITLE') }}
+    </h3>
+
+    <div
+      v-if="bridgeError"
+      class="flex items-center px-3 py-2 text-sm border rounded-xl bg-n-amber-3 border-n-amber-4 text-n-amber-11"
+    >
+      <span>{{
+        $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.BRIDGE_ERROR')
+      }}</span>
+    </div>
+
+    <div
+      v-if="isConnected"
+      class="flex items-center gap-3 px-3 py-2 text-sm border rounded-xl bg-n-teal-3 border-n-teal-4 text-n-teal-11"
+    >
+      <span>{{
+        username
+          ? $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CONNECTED', { username })
+          : $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CONNECTED_NO_ACCOUNT')
+      }}</span>
+    </div>
+
+    <div v-else-if="qrImage" class="flex flex-col items-center gap-3">
+      <img
+        :src="qrImage"
+        :alt="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.QR_ALT')"
+        class="w-64 h-64 rounded-xl border border-n-slate-6 bg-n-solid-1"
+      />
+      <p class="text-sm text-n-slate-11 text-center">
+        {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.SCAN_QR') }}
+      </p>
+      <NextButton
+        slate
+        outline
+        type="button"
+        :is-loading="isRequestingQr"
+        :label="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.REFRESH_QR_BUTTON')"
+        @click="requestQr()"
+      />
+    </div>
+
+    <div v-else-if="!bridgeError" class="flex flex-col items-start gap-3">
+      <p class="text-sm text-n-slate-11">
+        {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.WAITING') }}
+      </p>
+      <NextButton
+        slate
+        outline
+        type="button"
+        :is-loading="isRequestingQr"
+        :label="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.REQUEST_QR_BUTTON')"
+        @click="requestQr()"
+      />
+    </div>
+
+    <div
+      v-if="showCodeField"
+      class="flex flex-col items-start gap-2"
+    >
+      <p v-if="prompt.title" class="text-sm font-medium text-n-slate-12">
+        {{ prompt.title }}
+      </p>
+      <p
+        v-for="line in promptLines"
+        :key="line"
+        class="text-sm text-n-slate-11"
+      >
+        {{ line }}
+      </p>
+      <label class="w-full max-w-xs">
+        {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_LABEL') }}
+        <input
+          v-model="code"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          :placeholder="
+            $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_PLACEHOLDER')
+          "
+          @keyup.enter="submitCode()"
+        />
+      </label>
+      <NextButton
+        solid
+        blue
+        type="button"
+        :is-loading="isSendingCode"
+        :label="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_BUTTON')"
+        @click="submitCode()"
+      />
+    </div>
+
+    <!-- O quebra-cabeça só aparece quando a imagem carrega de verdade:
+      sem imagem não há o que arrastar; nesse caso fica só o erro com o
+      botão de tentar de novo (abaixo) e o campo de código. -->
+    <div
+      v-if="showPuzzle && !puzzleLoadError"
+      class="flex flex-col items-start gap-2"
+    >
+      <p class="text-sm font-medium text-n-slate-12">
+        {{
+          prompt.title ||
+          $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_TITLE')
+        }}
+      </p>
+      <p
+        v-for="line in promptLines"
+        :key="line"
+        class="text-sm text-n-slate-11"
+      >
+        {{ line }}
+      </p>
+      <p class="text-sm text-n-slate-11">
+        {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_HINT') }}
+      </p>
+
+      <div
+        class="relative w-full max-w-md touch-none select-none"
+        @pointerdown="onDragStart($event)"
+        @pointermove="onDragMove($event)"
+        @pointerup="onDragEnd($event)"
+        @pointercancel="dragging = false"
+      >
+        <img
+          :src="puzzleUrl"
+          :alt="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_ALT')"
+          class="w-full rounded-xl border border-n-slate-6 bg-n-solid-1"
+          draggable="false"
+          @load="puzzleLoadError = false"
+          @error="puzzleLoadError = true"
+        />
+        <div
+          v-if="dragging || isSendingTap"
+          :style="markerStyle"
+          class="absolute left-0 top-0 w-8 h-8 rounded-full border-2 border-n-blue-9 bg-n-blue-3/70 pointer-events-none"
+        />
+        <div
+          v-if="isSendingTap"
+          class="absolute inset-0 flex items-center justify-center rounded-xl bg-n-solid-1/60"
+        >
+          <span class="text-sm font-medium text-n-slate-12">
+            {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_SENDING') }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-if="showPuzzle && puzzleLoadError"
+      class="flex items-center justify-between gap-3 px-3 py-2 text-sm border rounded-xl bg-n-amber-3 border-n-amber-4 text-n-amber-11 w-full max-w-md"
+    >
+      <span>{{
+        $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_LOAD_ERROR')
+      }}</span>
+      <NextButton
+        slate
+        outline
+        type="button"
+        :label="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_RETRY_BUTTON')"
+        @click="retryPuzzleImage()"
+      />
+    </div>
+  </div>
+</template>

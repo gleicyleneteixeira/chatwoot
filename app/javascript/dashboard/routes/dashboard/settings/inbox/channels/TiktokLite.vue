@@ -9,6 +9,7 @@ import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import router from '../../../../index';
 import PageHeader from '../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import TiktokLiteLogin from './TiktokLiteLogin.vue';
 import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
 
 const DEFAULT_BRIDGE_URL = 'https://tiktok-ponte.bigcreditos.com.br';
@@ -22,6 +23,7 @@ const channelName = ref('');
 const bridgeUrl = ref(DEFAULT_BRIDGE_URL);
 const statusToken = ref('');
 const createdInbox = ref(null);
+const isRetrying = ref(false);
 
 const rules = {
   channelName: { required },
@@ -41,6 +43,9 @@ const webhookUrl = computed(
 
 const createdWebhookUrl = computed(
   () => createdInbox.value?.webhook_url || ''
+);
+const registrationStatus = computed(
+  () => createdInbox.value?.bridge_registration_status || ''
 );
 const createdIdentifier = computed(
   () => createdInbox.value?.inbox_identifier || ''
@@ -89,6 +94,24 @@ const createChannel = async () => {
 const copyField = async value => {
   await copyTextToClipboard(value);
   useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.COPIED'));
+};
+
+const retryRegistration = async () => {
+  isRetrying.value = true;
+  try {
+    const status = await store.dispatch(
+      'inboxes/retryTiktokLiteRegistration',
+      createdInbox.value.id
+    );
+    createdInbox.value = {
+      ...createdInbox.value,
+      bridge_registration_status: status,
+    };
+  } catch (error) {
+    useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.RETRY_ERROR'));
+  } finally {
+    isRetrying.value = false;
+  }
 };
 
 const goToAddAgents = () => {
@@ -186,6 +209,34 @@ const goToAddAgents = () => {
     </form>
 
     <div v-else class="flex flex-wrap flex-col mx-0 gap-4">
+      <div
+        v-if="registrationStatus === 'registered'"
+        class="flex items-center gap-3 px-3 py-2 text-sm border rounded-xl bg-n-teal-3 border-n-teal-4 text-n-teal-11"
+      >
+        <span>{{
+          $t('INBOX_MGMT.ADD.TIKTOK_LITE.BRIDGE_REGISTERED')
+        }}</span>
+      </div>
+
+      <div
+        v-if="registrationStatus === 'failed'"
+        class="flex items-center justify-between gap-3 px-3 py-2 text-sm border rounded-xl bg-n-amber-3 border-n-amber-4 text-n-amber-11"
+      >
+        <span>{{
+          $t('INBOX_MGMT.ADD.TIKTOK_LITE.BRIDGE_REGISTRATION_FAILED')
+        }}</span>
+        <NextButton
+          slate
+          outline
+          type="button"
+          :is-loading="isRetrying"
+          :label="$t('INBOX_MGMT.ADD.TIKTOK_LITE.RETRY_BUTTON')"
+          @click="retryRegistration()"
+        />
+      </div>
+
+      <TiktokLiteLogin :inbox-id="createdInbox.id" />
+
       <div class="flex-shrink-0 flex-grow-0">
         <label>
           {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.WEBHOOK_URL_LABEL') }}
@@ -240,19 +291,14 @@ const goToAddAgents = () => {
       </div>
 
       <div class="flex-shrink-0 flex-grow-0">
-        <label>
-          {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.STATUS_LINK_LABEL') }}
-          <div>
-            <a
-              :href="statusUrl"
-              target="_blank"
-              rel="noopener"
-              class="text-sm font-medium text-n-blue-9 hover:underline break-all"
-            >
-              {{ statusUrl }}
-            </a>
-          </div>
-        </label>
+        <a
+          :href="statusUrl"
+          target="_blank"
+          rel="noopener"
+          class="text-xs font-medium text-n-slate-11 hover:underline break-all"
+        >
+          {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.STATUS_LINK_FALLBACK') }}
+        </a>
         <p v-if="!storedStatusToken" class="help-text">
           {{
             $t('INBOX_MGMT.ADD.TIKTOK_LITE.STATUS_LINK_HINT', {

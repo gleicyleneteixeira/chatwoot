@@ -348,6 +348,12 @@ Rails.application.routes.draw do
             get :health, on: :member
             post :register_webhook, on: :member
             post :reset_secret, on: :member
+            post :retry_tiktok_lite_registration, on: :member
+            get :tiktok_lite_login_state, on: :member
+            post :tiktok_lite_login_qr, on: :member
+            post :tiktok_lite_login_code, on: :member
+            post :tiktok_lite_login_tap, on: :member
+            get :tiktok_lite_login_puzzle, on: :member
             if ChatwootApp.enterprise?
               resource :conference, only: %i[create destroy], controller: 'conference' do
                 get :token, on: :member

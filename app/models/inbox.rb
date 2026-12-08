@@ -51,6 +51,10 @@ class Inbox < ApplicationRecord
   include InboxAgentAvailability
   include InboxBrandedEmailLayoutable
 
+  # Transient, only set on the create response for TikTok Lite inboxes:
+  # :registered, :failed or :skipped (see TiktokLite::BridgeRegistrationService).
+  attr_accessor :bridge_registration_status
+
   # Not allowing characters:
   validates :name, presence: true
   validates :account_id, presence: true

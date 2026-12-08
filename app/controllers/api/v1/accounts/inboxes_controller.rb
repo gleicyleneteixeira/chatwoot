@@ -36,6 +36,9 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       @inbox = Current.account.inboxes.build(defaults.merge(permitted_params.except(:channel)))
       @inbox.save!
     end
+    # After the transaction commits: register the inbox on the TikTok bridge.
+    # Never blocks inbox creation — the service swallows bridge failures.
+    register_tiktok_lite_on_bridge if @inbox&.tiktok_lite?
   end
 
   def update
@@ -76,6 +79,65 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     @inbox.channel.reset_secret!
   end
 
+  def retry_tiktok_lite_registration
+    return head :not_found unless @inbox.tiktok_lite?
+
+    render json: { bridge_registration_status: TiktokLite::BridgeRegistrationService.new(@inbox).call }
+  end
+
+  def tiktok_lite_login_state
+    return head :not_found unless @inbox.tiktok_lite?
+
+    state = TiktokLite::BridgeLoginService.new(@inbox).login_state
+    return render json: { error: 'bridge_unreachable' } if state.blank?
+
+    prompt = state['prompt'].to_h
+    profile = state['profile'].to_h
+    render json: {
+      state: state['state'],
+      status: state['status'],
+      username: profile['username'].presence || profile['nickname'],
+      qr_image: state.dig('qr', 'image'),
+      prompt: {
+        title: prompt['title'],
+        lines: prompt['lines'] || [],
+        needs_code: prompt['needs_code'] == true,
+        captcha: prompt['captcha'] == true,
+        has_screenshot: prompt['has_screenshot'] == true
+      },
+      error: nil
+    }
+  end
+
+  def tiktok_lite_login_qr
+    return head :not_found unless @inbox.tiktok_lite?
+
+    render json: { ok: TiktokLite::BridgeLoginService.new(@inbox).request_qr }
+  end
+
+  def tiktok_lite_login_code
+    return head :not_found unless @inbox.tiktok_lite?
+
+    render json: { ok: TiktokLite::BridgeLoginService.new(@inbox).submit_code(params[:code]) }
+  end
+
+  def tiktok_lite_login_tap
+    return head :not_found unless @inbox.tiktok_lite?
+
+    service = TiktokLite::BridgeLoginService.new(@inbox)
+    render json: { ok: service.submit_tap(x: params[:x].to_f, y: params[:y].to_f, x2: params[:x2].to_f, y2: params[:y2].to_f) }
+  end
+
+  def tiktok_lite_login_puzzle
+    return head :not_found unless @inbox.tiktok_lite?
+
+    screenshot = TiktokLite::BridgeLoginService.new(@inbox).puzzle_screenshot
+    return render json: { error: 'screenshot_unavailable' }, status: :bad_gateway if screenshot.blank?
+
+    bytes, content_type = screenshot
+    send_data bytes, type: content_type, disposition: 'inline'
+  end
+
   def destroy
     ::DeleteObjectJob.perform_later(@inbox, Current.user, request.ip) if @inbox.present?
     render status: :ok, json: { message: I18n.t('messages.inbox_deletetion_response') }
@@ -86,6 +148,10 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   def fetch_inbox
     @inbox = Current.account.inboxes.find(params[:id])
     authorize @inbox, :show?
+  end
+
+  def register_tiktok_lite_on_bridge
+    @inbox.bridge_registration_status = TiktokLite::BridgeRegistrationService.new(@inbox).call
   end
 
   def fetch_agent_bot

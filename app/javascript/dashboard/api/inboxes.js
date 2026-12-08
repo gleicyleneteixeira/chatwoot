@@ -53,6 +53,34 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/reset_secret`);
   }
 
+  retryTiktokLiteRegistration(inboxId) {
+    return axios.post(
+      `${this.url}/${inboxId}/retry_tiktok_lite_registration`
+    );
+  }
+
+  getTiktokLiteLoginState(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/tiktok_lite_login_state`);
+  }
+
+  requestTiktokLiteLoginQr(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/tiktok_lite_login_qr`);
+  }
+
+  submitTiktokLiteLoginCode(inboxId, code) {
+    return axios.post(`${this.url}/${inboxId}/tiktok_lite_login_code`, {
+      code,
+    });
+  }
+
+  submitTiktokLiteLoginTap(inboxId, tap) {
+    return axios.post(`${this.url}/${inboxId}/tiktok_lite_login_tap`, tap);
+  }
+
+  tiktokLiteLoginPuzzleUrl(inboxId) {
+    return `${this.url}/${inboxId}/tiktok_lite_login_puzzle`;
+  }
+
   enableWhatsappCalling(inboxId) {
     return axios.post(`${this.url}/${inboxId}/enable_whatsapp_calling`);
   }
