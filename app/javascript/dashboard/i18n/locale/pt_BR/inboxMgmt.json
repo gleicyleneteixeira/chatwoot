@@ -92,6 +92,13 @@
         "WEBHOOK_URL_LABEL": "Webhook URL",
         "IDENTIFIER_LABEL": "Identifier da caixa",
         "SECRET_LABEL": "Secret",
+        "SETTINGS": {
+          "DESC": "Abra o QR code para conectar (ou reconectar) o TikTok a esta caixa. Quando o TikTok pedir verificação, o campo do código aparece aqui mesmo.",
+          "OPEN_QR_BUTTON": "Abrir QR code",
+          "CLOSE_BUTTON": "Fechar",
+          "CHECKING": "Verificando o cadastro na ponte…",
+          "NO_TOKEN": "Esta caixa foi criada sem o token da ponte, então o cadastro automático não funciona. Exclua esta caixa e crie outra preenchendo o token da página de status."
+        },
         "STATUS_LINK_LABEL": "Página de status da ponte (QR code)",
         "STATUS_LINK_HINT": "Adicione o token de status na URL da ponte para abrir o QR code direto: {url}?token=SEU_TOKEN",
         "CONTINUE_BUTTON": "Adicionar agentes e concluir",
@@ -1024,7 +1031,8 @@
       "BOT_CONFIGURATION": "Configuração do Bot",
       "ACCOUNT_HEALTH": "Saúde da conta",
       "CSAT": "CSAT",
-      "UNOAPI_CONFIGURATION": "Configuração do Unoapi"
+      "UNOAPI_CONFIGURATION": "Configuração do Unoapi",
+      "TIKTOK_LITE_LOGIN": "Login do TikTok"
     },
     "CHANNEL_PREFERENCES": "Preferências do Canal",
     "WIDGET_FEATURES": "Recursos do widget",

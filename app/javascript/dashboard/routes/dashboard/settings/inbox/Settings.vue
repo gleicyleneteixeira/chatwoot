@@ -28,6 +28,7 @@ import CustomerSatisfactionPage from './settingsPage/CustomerSatisfactionPage.vu
 import CollaboratorsPage from './settingsPage/CollaboratorsPage.vue';
 import BotConfiguration from './components/BotConfiguration.vue';
 import UnoapiConfiguration from './settingsPage/UnoapiConfiguration.vue';
+import TiktokLiteSettings from './settingsPage/TiktokLiteSettings.vue';
 import AccountHealth from './components/AccountHealth.vue';
 import WhatsappManualMigrationDialog from './components/WhatsappManualMigrationDialog.vue';
 import WhatsappManualMigrationBanner from './components/WhatsappManualMigrationBanner.vue';
@@ -72,6 +73,7 @@ export default {
     SpinnerLoader,
     InstagramReauthorize,
     TiktokReauthorize,
+    TiktokLiteSettings,
     WhatsappReauthorize,
     DuplicateInboxBanner,
     Editor,
@@ -229,6 +231,16 @@ export default {
           {
             key: 'configuration',
             name: this.$t('INBOX_MGMT.TABS.CONFIGURATION'),
+          },
+        ];
+      }
+
+      if (this.isATiktokLiteChannel) {
+        visibleToAllChannelTabs = [
+          ...visibleToAllChannelTabs,
+          {
+            key: 'tiktok-lite-login',
+            name: this.$t('INBOX_MGMT.TABS.TIKTOK_LITE_LOGIN'),
           },
         ];
       }
@@ -1368,6 +1380,9 @@ export default {
         </div>
         <div v-if="selectedTabKey === 'unoApiConfiguration'">
           <UnoapiConfiguration :inbox="inbox" />
+        </div>
+        <div v-if="selectedTabKey === 'tiktok-lite-login'" class="mx-6 max-w-4xl">
+          <TiktokLiteSettings :inbox="inbox" />
         </div>
         <div v-if="selectedTabKey === 'whatsapp-health'">
           <AccountHealth

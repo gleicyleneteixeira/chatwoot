@@ -1,0 +1,108 @@
+<script setup>
+import { ref, onMounted } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useStore } from 'dashboard/composables/store';
+import { useAlert } from 'dashboard/composables';
+import NextButton from 'dashboard/components-next/button/Button.vue';
+import TiktokLiteLogin from '../channels/TiktokLiteLogin.vue';
+
+const props = defineProps({
+  inbox: {
+    type: Object,
+    required: true,
+  },
+});
+
+const { t } = useI18n();
+const store = useStore();
+
+const showLogin = ref(false);
+const registrationStatus = ref('');
+const isCheckingRegistration = ref(false);
+
+// O cadastro na ponte não fica guardado no Chatwoot: a única forma de
+// saber o estado é tentar cadastrar de novo. A ação é idempotente (só
+// grava os mesmos identifier/secret na ponte) e é a mesma do botão
+// "Tentar conectar de novo" da tela de criação.
+const checkRegistration = async () => {
+  isCheckingRegistration.value = true;
+  try {
+    const status = await store.dispatch(
+      'inboxes/retryTiktokLiteRegistration',
+      props.inbox.id
+    );
+    registrationStatus.value = status || '';
+  } catch (error) {
+    useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.RETRY_ERROR'));
+  } finally {
+    isCheckingRegistration.value = false;
+  }
+};
+
+onMounted(checkRegistration);
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <p class="text-sm text-n-slate-11">
+      {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.DESC') }}
+    </p>
+
+    <p v-if="isCheckingRegistration" class="text-sm text-n-slate-11">
+      {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.CHECKING') }}
+    </p>
+
+    <div
+      v-if="registrationStatus === 'registered'"
+      class="flex items-center gap-3 px-3 py-2 text-sm border rounded-xl bg-n-teal-3 border-n-teal-4 text-n-teal-11"
+    >
+      <span>{{
+        $t('INBOX_MGMT.ADD.TIKTOK_LITE.BRIDGE_REGISTERED')
+      }}</span>
+    </div>
+
+    <div
+      v-if="registrationStatus === 'failed'"
+      class="flex items-center justify-between gap-3 px-3 py-2 text-sm border rounded-xl bg-n-amber-3 border-n-amber-4 text-n-amber-11"
+    >
+      <span>{{
+        $t('INBOX_MGMT.ADD.TIKTOK_LITE.BRIDGE_REGISTRATION_FAILED')
+      }}</span>
+      <NextButton
+        slate
+        outline
+        type="button"
+        :is-loading="isCheckingRegistration"
+        :label="$t('INBOX_MGMT.ADD.TIKTOK_LITE.RETRY_BUTTON')"
+        @click="checkRegistration()"
+      />
+    </div>
+
+    <div
+      v-if="registrationStatus === 'skipped'"
+      class="flex items-center gap-3 px-3 py-2 text-sm border rounded-xl bg-n-amber-3 border-n-amber-4 text-n-amber-11"
+    >
+      <span>{{
+        $t('INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.NO_TOKEN')
+      }}</span>
+    </div>
+
+    <div>
+      <NextButton
+        solid
+        blue
+        type="button"
+        :label="
+          $t(
+            showLogin
+              ? 'INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.CLOSE_BUTTON'
+              : 'INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.OPEN_QR_BUTTON'
+          )
+        "
+        @click="showLogin = !showLogin"
+      />
+    </div>
+
+    <TiktokLiteLogin v-if="showLogin" :inbox-id="inbox.id" />
+  </div>
+</template>

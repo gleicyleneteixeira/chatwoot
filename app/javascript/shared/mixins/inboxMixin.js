@@ -149,6 +149,9 @@ export default {
     isATiktokChannel() {
       return this.channelType === INBOX_TYPES.TIKTOK;
     },
+    isATiktokLiteChannel() {
+      return this.channelType === INBOX_TYPES.TIKTOK_LITE;
+    },
   },
   methods: {
     inboxHasFeature(feature) {

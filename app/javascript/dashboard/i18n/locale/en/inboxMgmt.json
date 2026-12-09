@@ -95,6 +95,13 @@
         "WEBHOOK_URL_LABEL": "Webhook URL",
         "IDENTIFIER_LABEL": "Inbox identifier",
         "SECRET_LABEL": "Secret",
+        "SETTINGS": {
+          "DESC": "Open the QR code to connect (or reconnect) TikTok to this inbox. When TikTok asks for verification, the code field appears right here.",
+          "OPEN_QR_BUTTON": "Open QR code",
+          "CLOSE_BUTTON": "Close",
+          "CHECKING": "Checking the bridge registration…",
+          "NO_TOKEN": "This inbox was created without the bridge token, so automatic registration does not work. Delete this inbox and create another one with the status page token filled in."
+        },
         "STATUS_LINK_LABEL": "Bridge status page (QR code)",
         "STATUS_LINK_HINT": "Add the status token to the bridge URL to open the QR code directly: {url}?token=YOUR_TOKEN",
         "CONTINUE_BUTTON": "Add agents and finish",
@@ -1029,7 +1036,8 @@
       "ACCOUNT_HEALTH": "Account Health",
       "CSAT": "CSAT",
       "UNOAPI_CONFIGURATION": "Unoapi Configuration",
-      "VOICE": "Voice"
+      "VOICE": "Voice",
+      "TIKTOK_LITE_LOGIN": "TikTok login"
     },
     "VOICE_CONFIGURATION": {
       "ENABLE_VOICE": {
