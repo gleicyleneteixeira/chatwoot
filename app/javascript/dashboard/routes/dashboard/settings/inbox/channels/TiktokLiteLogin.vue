@@ -121,6 +121,25 @@ const submitCode = async () => {
   }
 };
 
+// O TikTok só manda o código depois de tocar na opção "Email" da janela
+// "Verify it's really you": o toque cai no botão Email (0.50, 0.55).
+const sendEmailCode = async () => {
+  isSendingTap.value = true;
+  try {
+    const ok = await store.dispatch('inboxes/submitTiktokLiteLoginTap', {
+      inboxId: props.inboxId,
+      tap: { x: 0.5, y: 0.55, x2: 0.5, y2: 0.55 },
+    });
+    if (!ok) {
+      useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.TAP_ERROR'));
+      return;
+    }
+    await fetchState();
+  } finally {
+    isSendingTap.value = false;
+  }
+};
+
 const retryPuzzleImage = () => {
   puzzleLoadError.value = false;
   puzzleKey.value += 1;
@@ -263,6 +282,17 @@ onBeforeUnmount(stopPolling);
       >
         {{ line }}
       </p>
+      <NextButton
+        v-if="state === 'verify'"
+        solid
+        blue
+        type="button"
+        :is-loading="isSendingTap"
+        :label="
+          $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.SEND_EMAIL_CODE_BUTTON')
+        "
+        @click="sendEmailCode()"
+      />
       <label class="w-full max-w-xs">
         {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_LABEL') }}
         <input

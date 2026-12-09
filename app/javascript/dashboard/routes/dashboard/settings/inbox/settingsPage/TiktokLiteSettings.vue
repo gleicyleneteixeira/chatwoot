@@ -44,6 +44,9 @@ onMounted(checkRegistration);
 
 <template>
   <div class="flex flex-col gap-4">
+    <h3 class="text-sm font-medium text-n-slate-12">
+      {{ $t('INBOX_MGMT.TABS.TIKTOK_LITE_LOGIN') }}
+    </h3>
     <p class="text-sm text-n-slate-11">
       {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.DESC') }}
     </p>

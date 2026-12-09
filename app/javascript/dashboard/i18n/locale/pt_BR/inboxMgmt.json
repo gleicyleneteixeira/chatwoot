@@ -120,6 +120,7 @@
           "CODE_LABEL": "Código de verificação",
           "CODE_PLACEHOLDER": "Digite o código do TikTok",
           "CODE_BUTTON": "Enviar código",
+          "SEND_EMAIL_CODE_BUTTON": "Enviar código por email",
           "PUZZLE_TITLE": "Complete a verificação",
           "PUZZLE_HINT": "Arraste a peça do quebra-cabeça até o lugar certo.",
           "PUZZLE_ALT": "Quebra-cabeça de verificação do TikTok",

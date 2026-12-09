@@ -123,6 +123,7 @@
           "CODE_LABEL": "Verification code",
           "CODE_PLACEHOLDER": "Enter the code from TikTok",
           "CODE_BUTTON": "Send code",
+          "SEND_EMAIL_CODE_BUTTON": "Send code by email",
           "PUZZLE_TITLE": "Complete the verification",
           "PUZZLE_HINT": "Drag the puzzle piece to the right place.",
           "PUZZLE_ALT": "TikTok verification puzzle",

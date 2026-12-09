@@ -235,16 +235,6 @@ export default {
         ];
       }
 
-      if (this.isATiktokLiteChannel) {
-        visibleToAllChannelTabs = [
-          ...visibleToAllChannelTabs,
-          {
-            key: 'tiktok-lite-login',
-            name: this.$t('INBOX_MGMT.TABS.TIKTOK_LITE_LOGIN'),
-          },
-        ];
-      }
-
       if (
         this.isFeatureEnabledonAccount(this.accountId, FEATURE_FLAGS.AGENT_BOTS)
       ) {
@@ -1356,6 +1346,12 @@ export default {
           :class="isAWebWidgetInbox ? 'max-w-7xl' : 'max-w-4xl'"
         >
           <ConfigurationPage :inbox="inbox" />
+          <div
+            v-if="isATiktokLiteChannel"
+            class="mt-8 border-t border-n-slate-6 pt-6"
+          >
+            <TiktokLiteSettings :inbox="inbox" />
+          </div>
         </div>
         <div
           v-if="selectedTabKey === 'voice-configuration'"
@@ -1380,9 +1376,6 @@ export default {
         </div>
         <div v-if="selectedTabKey === 'unoApiConfiguration'">
           <UnoapiConfiguration :inbox="inbox" />
-        </div>
-        <div v-if="selectedTabKey === 'tiktok-lite-login'" class="mx-6 max-w-4xl">
-          <TiktokLiteSettings :inbox="inbox" />
         </div>
         <div v-if="selectedTabKey === 'whatsapp-health'">
           <AccountHealth

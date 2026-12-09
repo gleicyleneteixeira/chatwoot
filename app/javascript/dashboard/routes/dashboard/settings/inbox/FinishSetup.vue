@@ -25,6 +25,28 @@ const currentInbox = computed(() =>
   store.getters['inboxes/getInbox'](route.params.inbox_id)
 );
 
+// Para o TikTok Lite a caixa só presta depois do login por QR, que fica
+// na aba Configuração das configurações da caixa: o "Leva-me lá" leva
+// direto para lá. Para os outros canais continua indo para a caixa.
+const isTiktokLiteInbox = computed(
+  () => currentInbox.value?.channel_type === INBOX_TYPES.TIKTOK_LITE
+);
+
+const takeMeThereRoute = computed(() =>
+  isTiktokLiteInbox.value
+    ? {
+        name: 'settings_inbox_show',
+        params: {
+          inboxId: route.params.inbox_id,
+          tab: 'configuration',
+        },
+      }
+    : {
+        name: 'inbox_dashboard',
+        params: { inboxId: route.params.inbox_id },
+      }
+);
+
 // Use useInbox composable with the inbox ID
 const {
   isAWhatsAppCloudChannel,
@@ -288,12 +310,7 @@ onMounted(() => {
               :label="$t('INBOX_MGMT.FINISH.MORE_SETTINGS')"
             />
           </router-link>
-          <router-link
-            :to="{
-              name: 'inbox_dashboard',
-              params: { inboxId: $route.params.inbox_id },
-            }"
-          >
+          <router-link :to="takeMeThereRoute">
             <NextButton
               solid
               teal
