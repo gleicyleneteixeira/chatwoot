@@ -284,6 +284,9 @@ export default {
     },
     inboxIcon() {
       const { medium, channel_type: type } = this.inbox;
+      if (this.inbox.tiktok_lite) {
+        return getInboxIconByType(INBOX_TYPES.TIKTOK_LITE, medium, 'line');
+      }
       return getInboxIconByType(type, medium, 'line');
     },
     bannerMaxWidth() {

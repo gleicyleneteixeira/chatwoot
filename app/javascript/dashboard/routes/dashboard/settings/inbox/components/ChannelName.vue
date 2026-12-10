@@ -16,6 +16,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  isTiktokLite: {
+    type: Boolean,
+    default: false,
+  },
 });
 const getters = useStoreGetters();
 const { t } = useI18n();
@@ -37,6 +41,7 @@ const i18nMap = {
   'Channel::Voice': 'VOICE',
   'Channel::Internal': 'INTERNAL',
   'Channel::Tiktok': 'TIKTOK',
+  'Channel::TiktokLite': 'TIKTOK_LITE',
 };
 
 const twilioChannelName = () => {
@@ -47,6 +52,9 @@ const twilioChannelName = () => {
 };
 
 const readableChannelName = computed(() => {
+  if (props.isTiktokLite) {
+    return t('INBOX_MGMT.CHANNELS.TIKTOK_LITE');
+  }
   if (props.channelType === 'Channel::Api') {
     return globalConfig.value.apiChannelName || t('INBOX_MGMT.CHANNELS.API');
   }

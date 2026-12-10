@@ -18,6 +18,7 @@ const channelTypeIconMap = {
   'Channel::Whatsapp': 'i-woot-whatsapp',
   'Channel::Instagram': 'i-woot-instagram',
   'Channel::Tiktok': 'i-woot-tiktok',
+  'Channel::TiktokLite': 'i-woot-tiktok',
 };
 
 const providerIconMap = {
@@ -36,6 +37,7 @@ const channelTypeBrandIconMap = {
   'Channel::Whatsapp': 'i-logos-whatsapp-icon',
   'Channel::Instagram': 'i-woot-instagram-color',
   'Channel::Tiktok': 'i-logos-tiktok-icon',
+  'Channel::TiktokLite': 'i-logos-tiktok-icon',
 };
 
 const providerBrandIconMap = {
@@ -49,7 +51,11 @@ export function useChannelIcon(inbox) {
   const channelIcon = computed(() => {
     const inboxDetails = resolveInbox(inbox);
     const type = inboxDetails.channel_type;
-    let icon = channelTypeIconMap[type];
+    // Caixa Lite gravada como Api no banco: o flag tiktok_lite decide.
+    let icon =
+      inboxDetails.tiktok_lite === true
+        ? channelTypeIconMap['Channel::TiktokLite']
+        : channelTypeIconMap[type];
 
     if (type === 'Channel::Email' && inboxDetails.provider) {
       if (Object.keys(providerIconMap).includes(inboxDetails.provider)) {
@@ -77,7 +83,10 @@ export function useChannelBrandIcon(inbox) {
   return computed(() => {
     const inboxDetails = resolveInbox(inbox);
     const type = inboxDetails.channel_type;
-    let icon = channelTypeBrandIconMap[type];
+    let icon =
+      inboxDetails.tiktok_lite === true
+        ? channelTypeBrandIconMap['Channel::TiktokLite']
+        : channelTypeBrandIconMap[type];
 
     if (type === INBOX_TYPES.EMAIL && inboxDetails.provider) {
       if (Object.keys(providerBrandIconMap).includes(inboxDetails.provider)) {

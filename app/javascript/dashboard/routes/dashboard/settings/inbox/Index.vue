@@ -150,6 +150,7 @@ const openDelete = inbox => {
                 :channel-type="inbox.channel_type"
                 :medium="inbox.medium"
                 :voice-enabled="inbox.voice_enabled"
+                :is-tiktok-lite="inbox.tiktok_lite"
                 class="text-body-main text-n-slate-11"
               />
             </div>
