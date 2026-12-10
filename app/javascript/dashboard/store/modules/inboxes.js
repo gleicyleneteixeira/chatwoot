@@ -388,6 +388,10 @@ export const actions = {
     const response = await InboxesAPI.submitTiktokLiteLoginTap(inboxId, tap);
     return response.data.ok;
   },
+  getTiktokLiteLoginPuzzle: async (_, inboxId) => {
+    const response = await InboxesAPI.getTiktokLiteLoginPuzzle(inboxId);
+    return response.data;
+  },
   retryWhatsappLiteSession: async (_, inboxId) => {
     const response = await InboxesAPI.retryWhatsappLiteSession(inboxId);
     return response.data.waha_session_status;

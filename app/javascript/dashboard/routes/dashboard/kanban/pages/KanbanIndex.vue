@@ -316,8 +316,8 @@ const listDeals = computed(() => {
 
 const viewButtonClass = target =>
   view.value === target
-    ? 'bg-woot-500 px-3 py-2 text-sm font-medium text-white'
-    : 'bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
+    ? 'bg-woot-500 px-2.5 py-2 text-sm font-medium text-white'
+    : 'bg-white px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
 
 const showDealModal = ref(false);
 const showDealDrawer = ref(false);
@@ -608,13 +608,10 @@ const onDealsImported = async () => {
 
 <template>
   <div class="flex h-full flex-col gap-3 overflow-hidden p-4">
-    <!-- Barra única e compacta, estilo Krayin/Concord: título, funil, visão,
+    <!-- Barra única e compacta, estilo Krayin/Concord: funil, visão,
       busca, um botão Filtro e Novo negócio. Todo o resto foi para dentro
       do painel do Filtro ou do menu "..." — nada foi removido. -->
     <div class="flex shrink-0 items-center gap-2 overflow-x-auto">
-      <h1 class="mr-1 shrink-0 text-xl font-semibold text-slate-900 dark:text-white">
-        {{ t('KANBAN.TITLE') }}
-      </h1>
       <select
         v-if="pipelines.length > 0"
         v-model="selectedPipelineId"
@@ -636,23 +633,26 @@ const onDealsImported = async () => {
         <button
           type="button"
           :class="viewButtonClass('kanban')"
+          :title="t('KANBAN.TITLE')"
           @click="view = 'kanban'"
         >
-          {{ t('KANBAN.TITLE') }}
+          <span class="i-lucide-kanban-square text-base" />
         </button>
         <button
           type="button"
           :class="viewButtonClass('list')"
+          :title="t('KANBAN.VIEW_LIST')"
           @click="view = 'list'"
         >
-          {{ t('KANBAN.VIEW_LIST') }}
+          <span class="i-lucide-list text-base" />
         </button>
         <button
           type="button"
           :class="viewButtonClass('reports')"
+          :title="t('KANBAN.VIEW_REPORTS')"
           @click="view = 'reports'"
         >
-          {{ t('KANBAN.VIEW_REPORTS') }}
+          <span class="i-lucide-chart-spline text-base" />
         </button>
       </div>
       <div
@@ -673,10 +673,10 @@ const onDealsImported = async () => {
         <template #default>
           <button
             type="button"
-            class="relative flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            :title="t('KANBAN.FILTER')"
+            class="relative flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <span class="i-lucide-list-filter text-base" />
-            {{ t('KANBAN.FILTER') }}
             <span
               v-if="activeFilterCount > 0"
               class="flex size-5 items-center justify-center rounded-full bg-woot-500 text-xs font-semibold text-white"

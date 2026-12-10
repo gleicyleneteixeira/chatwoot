@@ -580,12 +580,6 @@ const menuItems = computed(() => {
       label: t('SIDEBAR.KANBAN'),
       icon: 'i-lucide-kanban-square',
       children: [
-        {
-          name: 'Kanban board',
-          label: t('SIDEBAR.KANBAN'),
-          to: accountScopedRoute('kanban_dashboard'),
-          activeOn: ['kanban_dashboard'],
-        },
         ...pipelines.value.map(pipeline => ({
           name: `Kanban pipeline ${pipeline.id}`,
           label: pipeline.name,

@@ -77,8 +77,13 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/tiktok_lite_login_tap`, tap);
   }
 
-  tiktokLiteLoginPuzzleUrl(inboxId) {
-    return `${this.url}/${inboxId}/tiktok_lite_login_puzzle`;
+  // A imagem do quebra-cabeça vem como bytes crus; baixar com o axios
+  // (com o token de login) em vez de <img src>, porque a tag <img>
+  // não manda o token e o servidor devolve 401.
+  getTiktokLiteLoginPuzzle(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/tiktok_lite_login_puzzle`, {
+      responseType: 'blob',
+    });
   }
 
   retryWhatsappLiteSession(inboxId) {

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
@@ -24,13 +24,14 @@ const isRequestingQr = ref(false);
 const isSendingCode = ref(false);
 const isSendingTap = ref(false);
 const code = ref('');
-const puzzleKey = ref(0);
+const puzzleSrc = ref('');
 const puzzleLoadError = ref(false);
 const dragging = ref(false);
 const dragStart = ref(null);
 const dragMarker = ref({ x: 0, y: 0 });
 
 let pollTimer = null;
+let puzzleObjectUrl = null;
 
 const state = computed(() => loginState.value?.state || '');
 const username = computed(() => loginState.value?.username || '');
@@ -47,10 +48,36 @@ const showCodeField = computed(
 const showPuzzle = computed(
   () => prompt.value.captcha || prompt.value.has_screenshot
 );
-const puzzleUrl = computed(
-  () =>
-    `${InboxesAPI.tiktokLiteLoginPuzzleUrl(props.inboxId)}?v=${puzzleKey.value}`
-);
+
+// A imagem do quebra-cabeça é baixada com o token de login (axios) e
+// mostrada como endereço local; a tag <img> direto na URL não manda o
+// token e o servidor devolve 401, então a imagem nunca aparecia.
+const loadPuzzleImage = async () => {
+  if (puzzleObjectUrl) {
+    URL.revokeObjectURL(puzzleObjectUrl);
+    puzzleObjectUrl = null;
+  }
+  puzzleSrc.value = '';
+  puzzleLoadError.value = false;
+  try {
+    const blob = await store.dispatch(
+      'inboxes/getTiktokLiteLoginPuzzle',
+      props.inboxId
+    );
+    if (!blob || blob.size === 0) {
+      puzzleLoadError.value = true;
+      return;
+    }
+    puzzleObjectUrl = URL.createObjectURL(blob);
+    puzzleSrc.value = puzzleObjectUrl;
+  } catch (error) {
+    puzzleLoadError.value = true;
+  }
+};
+
+watch(showPuzzle, isShown => {
+  if (isShown && !puzzleSrc.value) loadPuzzleImage();
+});
 // Marker position is only known while dragging, so it is placed with a
 // dynamic transform (the one styling exception in this component).
 const markerStyle = computed(() => ({
@@ -141,8 +168,7 @@ const sendEmailCode = async () => {
 };
 
 const retryPuzzleImage = () => {
-  puzzleLoadError.value = false;
-  puzzleKey.value += 1;
+  loadPuzzleImage();
 };
 
 const dragPoint = event => {
@@ -191,8 +217,7 @@ const onDragEnd = async event => {
     await fetchState();
     // O TikTok pode trocar o quebra-cabeça depois de um arrastar: buscar
     // a imagem de novo para não mostrar a foto velha na próxima tentativa.
-    puzzleKey.value += 1;
-    puzzleLoadError.value = false;
+    loadPuzzleImage();
   } finally {
     isSendingTap.value = false;
     dragStart.value = null;
@@ -201,12 +226,16 @@ const onDragEnd = async event => {
 
 onMounted(async () => {
   await fetchState();
+  if (showPuzzle.value) loadPuzzleImage();
   if (!isConnected.value) {
     startPolling();
   }
 });
 
-onBeforeUnmount(stopPolling);
+onBeforeUnmount(() => {
+  stopPolling();
+  if (puzzleObjectUrl) URL.revokeObjectURL(puzzleObjectUrl);
+});
 </script>
 
 <template>
@@ -348,7 +377,8 @@ onBeforeUnmount(stopPolling);
         @pointercancel="dragging = false"
       >
         <img
-          :src="puzzleUrl"
+          v-if="puzzleSrc"
+          :src="puzzleSrc"
           :alt="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_ALT')"
           class="w-full rounded-xl border border-n-slate-6 bg-n-solid-1"
           draggable="false"
