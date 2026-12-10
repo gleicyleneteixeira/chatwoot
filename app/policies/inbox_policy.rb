@@ -86,6 +86,30 @@ class InboxPolicy < ApplicationPolicy
     @account_user.administrator?
   end
 
+  def retry_tiktok_lite_registration?
+    @account_user.administrator?
+  end
+
+  def tiktok_lite_login_state?
+    @account_user.administrator?
+  end
+
+  def tiktok_lite_login_qr?
+    @account_user.administrator?
+  end
+
+  def tiktok_lite_login_code?
+    @account_user.administrator?
+  end
+
+  def tiktok_lite_login_tap?
+    @account_user.administrator?
+  end
+
+  def tiktok_lite_login_puzzle?
+    @account_user.administrator?
+  end
+
   def enable_whatsapp_calling?
     @account_user.administrator?
   end
