@@ -352,6 +352,10 @@
       "TIP_AUDIORECORDER_ICON": "Record audio",
       "TIP_AUDIORECORDER_PERMISSION": "Allow access to audio",
       "TIP_AUDIORECORDER_ERROR": "Could not access the microphone",
+      "TIP_PAUSE_AUDIO_RECORDING": "Pause recording",
+      "TIP_RESUME_AUDIO_RECORDING": "Resume recording",
+      "TIP_PLAY_RECORDED_AUDIO": "Play recorded audio",
+      "TIP_PAUSE_RECORDED_AUDIO": "Pause recorded audio",
       "PIX_PAYMENT": {
         "TOOLTIP": "Send PIX payment request",
         "CONFIRM_TITLE": "Send PIX key?",

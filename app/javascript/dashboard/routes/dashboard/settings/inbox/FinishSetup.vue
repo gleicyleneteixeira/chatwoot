@@ -34,8 +34,14 @@ const isTiktokLiteInbox = computed(
     currentInbox.value?.tiktok_lite === true
 );
 
+// Same as TikTok Lite: the inbox is only useful after the QR login, which
+// lives on the Configuration tab of the inbox settings.
+const isWhatsappLiteInbox = computed(
+  () => currentInbox.value?.channel_type === INBOX_TYPES.WHATSAPP_LITE
+);
+
 const takeMeThereRoute = computed(() =>
-  isTiktokLiteInbox.value
+  isTiktokLiteInbox.value || isWhatsappLiteInbox.value
     ? {
         name: 'settings_inbox_show',
         params: {

@@ -29,6 +29,7 @@ import CollaboratorsPage from './settingsPage/CollaboratorsPage.vue';
 import BotConfiguration from './components/BotConfiguration.vue';
 import UnoapiConfiguration from './settingsPage/UnoapiConfiguration.vue';
 import TiktokLiteSettings from './settingsPage/TiktokLiteSettings.vue';
+import WhatsappLiteSettings from './settingsPage/WhatsappLiteSettings.vue';
 import AccountHealth from './components/AccountHealth.vue';
 import WhatsappManualMigrationDialog from './components/WhatsappManualMigrationDialog.vue';
 import WhatsappManualMigrationBanner from './components/WhatsappManualMigrationBanner.vue';
@@ -74,6 +75,7 @@ export default {
     InstagramReauthorize,
     TiktokReauthorize,
     TiktokLiteSettings,
+    WhatsappLiteSettings,
     WhatsappReauthorize,
     DuplicateInboxBanner,
     Editor,
@@ -286,6 +288,9 @@ export default {
       const { medium, channel_type: type } = this.inbox;
       if (this.inbox.tiktok_lite) {
         return getInboxIconByType(INBOX_TYPES.TIKTOK_LITE, medium, 'line');
+      }
+      if (this.inbox.channel_type === INBOX_TYPES.WHATSAPP_LITE) {
+        return getInboxIconByType(INBOX_TYPES.WHATSAPP_LITE, medium, 'line');
       }
       return getInboxIconByType(type, medium, 'line');
     },
@@ -1354,6 +1359,12 @@ export default {
             class="mt-8 border-t border-n-slate-6 pt-6"
           >
             <TiktokLiteSettings :inbox="inbox" />
+          </div>
+          <div
+            v-if="isAWhatsappLiteChannel"
+            class="mt-8 border-t border-n-slate-6 pt-6"
+          >
+            <WhatsappLiteSettings :inbox="inbox" />
           </div>
         </div>
         <div

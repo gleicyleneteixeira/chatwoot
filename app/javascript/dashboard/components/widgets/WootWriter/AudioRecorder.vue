@@ -31,6 +31,8 @@ const emit = defineEmits([
   'pause',
   'play',
   'recordError',
+  'recordPaused',
+  'recordResumed',
 ]);
 
 const waveformContainer = ref(null);
@@ -170,12 +172,31 @@ const initWaveSurfer = () => {
   record.value.on('record-progress', time => {
     emit('recorderProgressChanged', formatTimeProgress(time));
   });
+
+  // The plugin emits these from the MediaRecorder itself, so the UI only
+  // shows "paused" when the recording really paused.
+  record.value.on('record-pause', () => emit('recordPaused'));
+  record.value.on('record-resume', () => emit('recordResumed'));
 };
 
 const stopRecording = () => {
   if (isRecording.value) {
     record.value.stopRecording();
     isRecording.value = false;
+  }
+};
+
+// True pause: the MediaRecorder itself pauses, so the timer freezes and the
+// recording continues from the same point on resume.
+const pauseRecording = () => {
+  if (isRecording.value) {
+    record.value?.pauseRecording?.();
+  }
+};
+
+const resumeRecording = () => {
+  if (isRecording.value) {
+    record.value?.resumeRecording?.();
   }
 };
 
@@ -218,7 +239,13 @@ onUnmounted(() => {
   }
 });
 
-defineExpose({ playPause, stopRecording, record });
+defineExpose({
+  playPause,
+  stopRecording,
+  pauseRecording,
+  resumeRecording,
+  record,
+});
 </script>
 
 <template>

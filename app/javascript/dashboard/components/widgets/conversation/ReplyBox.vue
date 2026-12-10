@@ -414,6 +414,11 @@ export default {
     isReplyButtonDisabled() {
       if (this.isEditorDisabled) return true;
       if (this.isATwitterInbox) return true;
+      if (this.recordingAudioState === 'recording-paused') {
+        // Let the user send the paused audio: sending finalizes the
+        // recording and delivers it once the upload completes.
+        return false;
+      }
       if (
         this.hasAttachments ||
         this.hasRecordedAudio ||
@@ -1406,6 +1411,13 @@ export default {
           });
     },
     async onSendReply() {
+      if (this.recordingAudioState === 'recording-paused') {
+        // Finish the paused recording and send it once the upload completes.
+        this.sendRecordedAudioAfterUpload = true;
+        this.$refs.audioRecorderInput?.stopRecording();
+        return;
+      }
+
       if (this.hasRecordedAudio && this.isRecordedAudioUploadPending) {
         this.sendRecordedAudioAfterUpload = true;
         return;
@@ -1554,8 +1566,13 @@ export default {
     },
     toggleAudioRecorderPlayPause() {
       if (!this.$refs.audioRecorderInput) return;
-      if (!this.recordingAudioState) {
-        this.$refs.audioRecorderInput.stopRecording();
+      // One central button toggles, WhatsApp-style: while recording it
+      // pauses, while paused it resumes. Once the recording is finished
+      // it plays/pauses the recorded audio preview instead.
+      if (this.recordingAudioState === 'recording-paused') {
+        this.$refs.audioRecorderInput.resumeRecording();
+      } else if (!this.recordingAudioState) {
+        this.$refs.audioRecorderInput.pauseRecording();
       } else {
         this.$refs.audioRecorderInput.playPause();
       }
@@ -2057,6 +2074,8 @@ export default {
               @record-error="onAudioRecorderError"
               @play="recordingAudioState = 'playing'"
               @pause="recordingAudioState = 'paused'"
+              @record-paused="recordingAudioState = 'recording-paused'"
+              @record-resumed="recordingAudioState = ''"
             />
           </template>
           <CopilotEditorSection
@@ -2118,6 +2137,8 @@ export default {
             @record-error="onAudioRecorderError"
             @play="recordingAudioState = 'playing'"
             @pause="recordingAudioState = 'paused'"
+            @record-paused="recordingAudioState = 'recording-paused'"
+            @record-resumed="recordingAudioState = ''"
           />
           <CopilotEditorSection
             v-if="copilot.isActive.value && !showAudioRecorderEditor"

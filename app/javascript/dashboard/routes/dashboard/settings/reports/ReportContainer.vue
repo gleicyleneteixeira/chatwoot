@@ -102,8 +102,62 @@ export default {
         trend: this.calculateTrend(this.reportKeys[key]),
       }));
     },
+    // Seções estilo Kommo: volume (contagens) e tempos de resposta,
+    // na mesma ordem das métricas. Métricas fora desses dois grupos
+    // (ex.: BOT_RESOLUTION_COUNT no relatório de bot) caem em "Outras".
+    sections() {
+      const groups = [
+        {
+          key: 'volume',
+          title: this.$t('REPORT.SECTIONS.VOLUME'),
+          keys: [
+            'CONVERSATIONS',
+            'INCOMING_MESSAGES',
+            'OUTGOING_MESSAGES',
+            'RESOLUTION_COUNT',
+          ],
+        },
+        {
+          key: 'responseTime',
+          title: this.$t('REPORT.SECTIONS.RESPONSE_TIME'),
+          keys: ['FIRST_RESPONSE_TIME', 'RESOLUTION_TIME', 'REPLY_TIME'],
+        },
+      ];
+      const usedKeys = new Set();
+      const sections = groups
+        .map(group => {
+          const groupMetrics = group.keys
+            .map(key =>
+              this.metrics.find(
+                metric => metric.KEY === this.reportKeys[key]
+              )
+            )
+            .filter(Boolean);
+          groupMetrics.forEach(metric => usedKeys.add(metric.KEY));
+          return { key: group.key, title: group.title, metrics: groupMetrics };
+        })
+        .filter(section => section.metrics.length);
+      const otherMetrics = this.metrics.filter(
+        metric => !usedKeys.has(metric.KEY)
+      );
+      if (otherMetrics.length) {
+        sections.push({
+          key: 'other',
+          title: this.$t('REPORT.SECTIONS.OTHER'),
+          metrics: otherMetrics,
+        });
+      }
+      return sections;
+    },
   },
   methods: {
+    hasMetricData(metric) {
+      const data = this.accountReport.data[metric.KEY];
+      return Array.isArray(data) && data.length > 0;
+    },
+    sectionGridClass(section) {
+      return section.metrics.length >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3';
+    },
     getCollection(metric) {
       if (!this.accountReport.data[metric.KEY]) {
         return {};
@@ -259,39 +313,53 @@ export default {
 </script>
 
 <template>
-  <div
-    class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 px-6 py-5 shadow outline-1 outline outline-n-container rounded-xl bg-n-solid-2 mt-4"
-  >
-    <div
-      v-for="metric in metrics"
-      :key="metric.KEY"
-      class="p-4 mb-3 rounded-md"
-    >
-      <ChartStats
-        :metric="metric"
-        :account-summary-key="accountSummaryKey"
-        :summary-fetching-key="summaryFetchingKey"
-      />
-      <div class="mt-4 h-72">
-        <woot-loading-state
-          v-if="accountReport.isFetching[metric.KEY]"
-          class="text-xs"
-          :message="$t('REPORT.LOADING_CHART')"
-        />
-        <div v-else class="flex items-center justify-center h-72">
-          <BarChart
-            v-if="accountReport.data[metric.KEY].length"
-            :collection="getCollection(metric)"
-            :chart-options="getChartOptions(metric)"
-            :clickable="isDrilldownEnabled()"
-            @element-click="onChartElementClick(metric, $event)"
+  <div class="mt-4 flex flex-col gap-6 pb-4">
+    <section v-for="section in sections" :key="section.key">
+      <h2 class="mb-3 text-sm font-semibold text-n-slate-12">
+        {{ section.title }}
+      </h2>
+      <div
+        class="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        :class="sectionGridClass(section)"
+      >
+        <div
+          v-for="metric in section.metrics"
+          :key="metric.KEY"
+          class="rounded-xl bg-n-solid-2 p-4 shadow outline-1 outline outline-n-container"
+        >
+          <ChartStats
+            :metric="metric"
+            :account-summary-key="accountSummaryKey"
+            :summary-fetching-key="summaryFetchingKey"
           />
-          <span v-else class="text-sm text-n-slate-10">
-            {{ $t('REPORT.NO_ENOUGH_DATA') }}
-          </span>
+          <div
+            v-if="accountReport.isFetching[metric.KEY]"
+            class="mt-4 flex h-48 items-center justify-center"
+          >
+            <woot-loading-state
+              class="text-xs"
+              :message="$t('REPORT.LOADING_CHART')"
+            />
+          </div>
+          <div v-else-if="hasMetricData(metric)" class="mt-4 h-48">
+            <BarChart
+              :collection="getCollection(metric)"
+              :chart-options="getChartOptions(metric)"
+              :clickable="isDrilldownEnabled()"
+              @element-click="onChartElementClick(metric, $event)"
+            />
+          </div>
+          <div
+            v-else
+            class="mt-4 flex min-h-16 items-center justify-center px-2 py-4 text-center"
+          >
+            <span class="text-sm text-n-slate-10">
+              {{ $t('REPORT.NO_ENOUGH_DATA') }}
+            </span>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   </div>
   <ReportDrilldownDrawer
     :id="drilldownRequest?.id"

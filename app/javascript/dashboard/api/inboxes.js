@@ -81,6 +81,24 @@ class Inboxes extends CacheEnabledApiClient {
     return `${this.url}/${inboxId}/tiktok_lite_login_puzzle`;
   }
 
+  retryWhatsappLiteSession(inboxId) {
+    return axios.post(
+      `${this.url}/${inboxId}/retry_whatsapp_lite_session`
+    );
+  }
+
+  getWhatsappLiteLoginState(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/whatsapp_lite_login_state`);
+  }
+
+  requestWhatsappLiteLoginQr(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/whatsapp_lite_login_qr`);
+  }
+
+  logoutWhatsappLite(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/whatsapp_lite_logout`);
+  }
+
   enableWhatsappCalling(inboxId) {
     return axios.post(`${this.url}/${inboxId}/enable_whatsapp_calling`);
   }

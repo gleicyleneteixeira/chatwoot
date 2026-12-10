@@ -69,6 +69,7 @@ const isActive = computed(() => {
     'instagram',
     'tiktok',
     'tiktok_lite',
+    'whatsapp_lite',
     'voice',
     'notifica_me',
     'internal',
@@ -83,7 +84,9 @@ const isComingSoon = computed(() => {
 });
 
 const isBeta = computed(() => {
-  return ['tiktok', 'tiktok_lite', 'voice'].includes(props.channel.key);
+  return ['tiktok', 'tiktok_lite', 'whatsapp_lite', 'voice'].includes(
+    props.channel.key
+  );
 });
 
 const onItemClick = () => {

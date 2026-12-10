@@ -29,10 +29,18 @@ export const REPORTS_PERMISSIONS = 'report_manage';
 
 export const PORTAL_PERMISSIONS = 'knowledge_base_manage';
 
+// Ordem das abas da lista de conversas (imagem 126): Todos, Não atendida,
+// Não atribuído, Minhas — depois as demais na ordem de hoje (Grupos, Chat
+// interno). A ordem das chaves aqui é a ordem das abas na tela, pois
+// filterItemsByPermission usa Object.entries e mantém essa ordem.
 export const ASSIGNEE_TYPE_TAB_PERMISSIONS = {
-  me: {
-    count: 'mineCount',
-    permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
+  all: {
+    count: 'allCount',
+    permissions: [
+      ...ROLES,
+      MANAGE_ALL_CONVERSATION_PERMISSIONS,
+      CONVERSATION_PARTICIPATING_PERMISSIONS,
+    ],
   },
   waiting: {
     count: 'waitingCount',
@@ -46,13 +54,9 @@ export const ASSIGNEE_TYPE_TAB_PERMISSIONS = {
       CONVERSATION_UNASSIGNED_PERMISSIONS,
     ],
   },
-  all: {
-    count: 'allCount',
-    permissions: [
-      ...ROLES,
-      MANAGE_ALL_CONVERSATION_PERMISSIONS,
-      CONVERSATION_PARTICIPATING_PERMISSIONS,
-    ],
+  me: {
+    count: 'mineCount',
+    permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
   },
   groups: {
     count: 'groupCount',

@@ -39,6 +39,9 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     # After the transaction commits: register the inbox on the TikTok bridge.
     # Never blocks inbox creation — the service swallows bridge failures.
     register_tiktok_lite_on_bridge if @inbox&.tiktok_lite?
+    # Same idea for Whatsapp Lite: create the WAHA session with the Chatwoot
+    # webhook already configured. Never blocks inbox creation.
+    create_whatsapp_lite_session if @inbox&.whatsapp_lite?
   end
 
   def update
@@ -83,6 +86,43 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     return head :not_found unless @inbox.tiktok_lite?
 
     render json: { bridge_registration_status: TiktokLite::BridgeRegistrationService.new(@inbox).call }
+  end
+
+  def retry_whatsapp_lite_session
+    return head :not_found unless @inbox.whatsapp_lite?
+
+    render json: { waha_session_status: WhatsappLite::WahaSessionService.new(@inbox).call }
+  end
+
+  def whatsapp_lite_login_state
+    return head :not_found unless @inbox.whatsapp_lite?
+
+    state = WhatsappLite::WahaLoginService.new(@inbox).login_state
+    return render json: { error: 'waha_unreachable' } if state.blank? || !state.is_a?(Hash)
+
+    # O WAHA pode devolver a sessão fora do formato esperado: sem essa
+    # guarda o .dig quebra com 500 e o QR nunca aparece no Chatwoot.
+    render json: {
+      state: state['state'],
+      status: state['status'],
+      username: state['pushName'],
+      phone: state['phone'],
+      qr_image: state['qr_image'],
+      error: nil
+    }
+  end
+
+  def whatsapp_lite_login_qr
+    return head :not_found unless @inbox.whatsapp_lite?
+
+    qr_image = WhatsappLite::WahaLoginService.new(@inbox).request_qr
+    render json: { ok: qr_image.present?, qr_image: qr_image }
+  end
+
+  def whatsapp_lite_logout
+    return head :not_found unless @inbox.whatsapp_lite?
+
+    render json: { ok: WhatsappLite::WahaLoginService.new(@inbox).logout }
   end
 
   def tiktok_lite_login_state
@@ -158,6 +198,10 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     @inbox.bridge_registration_status = TiktokLite::BridgeRegistrationService.new(@inbox).call
   end
 
+  def create_whatsapp_lite_session
+    WhatsappLite::WahaSessionService.new(@inbox).call
+  end
+
   def fetch_agent_bot
     @agent_bot = AgentBot.accessible_to(Current.account).find(params[:agent_bot]) if params[:agent_bot]
   end
@@ -169,7 +213,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   end
 
   def allowed_channel_types
-    %w[web_widget api email line telegram whatsapp sms tiktok_lite internal]
+    %w[web_widget api email line telegram whatsapp sms tiktok_lite whatsapp_lite internal]
   end
 
   def update_inbox_working_hours
@@ -281,6 +325,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       'whatsapp' => Channel::Whatsapp,
       'sms' => Channel::Sms,
       'tiktok_lite' => Channel::TiktokLite,
+      'whatsapp_lite' => Channel::WhatsappLite,
       'internal' => Channel::Internal
     }[permitted_params[:channel][:type]]
   end

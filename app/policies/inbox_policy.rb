@@ -90,6 +90,22 @@ class InboxPolicy < ApplicationPolicy
     @account_user.administrator?
   end
 
+  def retry_whatsapp_lite_session?
+    @account_user.administrator?
+  end
+
+  def whatsapp_lite_login_state?
+    @account_user.administrator?
+  end
+
+  def whatsapp_lite_login_qr?
+    @account_user.administrator?
+  end
+
+  def whatsapp_lite_logout?
+    @account_user.administrator?
+  end
+
   def tiktok_lite_login_state?
     @account_user.administrator?
   end

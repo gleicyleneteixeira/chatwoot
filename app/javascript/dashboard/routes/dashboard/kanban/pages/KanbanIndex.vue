@@ -7,6 +7,7 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import Popover from 'dashboard/components-next/popover/Popover.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import DealsAPI from 'dashboard/api/deals';
 import KanbanBoard from '../components/KanbanBoard.vue';
@@ -230,9 +231,42 @@ const matchesFilter = deal => {
   return String(raw).toLowerCase().includes(query.toLowerCase());
 };
 
+// Busca livre do topo: nome do negócio ou nome do contato, no quadro e
+// na lista. É só apresentação — os filtros de baixo continuam os mesmos.
+const searchQuery = ref('');
+
+const matchesSearch = deal => {
+  const query = searchQuery.value.trim().toLowerCase();
+  if (!query) return true;
+  return (
+    (deal.name || '').toLowerCase().includes(query) ||
+    (deal.contact?.name || '').toLowerCase().includes(query)
+  );
+};
+
+// Quantos filtros do painel estão ligados (para o selo no botão Filtro).
+const activeFilterCount = computed(
+  () =>
+    [
+      statusFilter.value,
+      periodFilter.value,
+      sourceFilter.value,
+      contactTypeFilter.value,
+    ].filter(Boolean).length + (filterField.value && filterValue.value ? 1 : 0)
+);
+
+const clearAllFilters = () => {
+  statusFilter.value = '';
+  periodFilter.value = '';
+  sourceFilter.value = '';
+  contactTypeFilter.value = '';
+  clearFilter();
+};
+
 const filteredDealsByStage = stageId =>
   dealsByStage(stageId).filter(
     deal =>
+      matchesSearch(deal) &&
       matchesFilter(deal) &&
       matchesPeriod(deal) &&
       (!statusFilter.value || deal.status === statusFilter.value) &&
@@ -257,6 +291,7 @@ watch(filterField, () => {
 
 watch(selectedPipelineId, () => {
   clearFilter();
+  searchQuery.value = '';
   statusFilter.value = '';
   periodFilter.value = '';
   sourceFilter.value = '';
@@ -274,7 +309,9 @@ const listDeals = computed(() => {
   if (contactTypeFilter.value) {
     all = all.filter(deal => deal.contact_type === contactTypeFilter.value);
   }
-  return all.filter(deal => matchesFilter(deal) && matchesPeriod(deal));
+  return all.filter(
+    deal => matchesSearch(deal) && matchesFilter(deal) && matchesPeriod(deal)
+  );
 });
 
 const viewButtonClass = target =>
@@ -570,9 +607,12 @@ const onDealsImported = async () => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-4 overflow-hidden p-4">
-    <div class="flex flex-wrap items-center gap-2">
-      <h1 class="mr-1 text-xl font-semibold text-slate-900 dark:text-white">
+  <div class="flex h-full flex-col gap-3 overflow-hidden p-4">
+    <!-- Barra única e compacta, estilo Krayin/Concord: título, funil, visão,
+      busca, um botão Filtro e Novo negócio. Todo o resto foi para dentro
+      do painel do Filtro ou do menu "..." — nada foi removido. -->
+    <div class="flex shrink-0 items-center gap-2 overflow-x-auto">
+      <h1 class="mr-1 shrink-0 text-xl font-semibold text-slate-900 dark:text-white">
         {{ t('KANBAN.TITLE') }}
       </h1>
       <select
@@ -589,209 +629,281 @@ const onDealsImported = async () => {
           {{ pipeline.name }}
         </option>
       </select>
-      <div class="flex flex-wrap items-center gap-2">
-        <div
-          v-if="selectedPipelineId"
-          class="flex overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600"
-        >
-          <button
-            type="button"
-            :class="viewButtonClass('kanban')"
-            @click="view = 'kanban'"
-          >
-            {{ t('KANBAN.TITLE') }}
-          </button>
-          <button
-            type="button"
-            :class="viewButtonClass('list')"
-            @click="view = 'list'"
-          >
-            {{ t('KANBAN.VIEW_LIST') }}
-          </button>
-          <button
-            type="button"
-            :class="viewButtonClass('reports')"
-            @click="view = 'reports'"
-          >
-            {{ t('KANBAN.VIEW_REPORTS') }}
-          </button>
-        </div>
-        <select
-          v-if="view !== 'reports' && selectedPipelineId"
-          v-model="statusFilter"
-          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-        >
-          <option value="">{{ t('KANBAN.STATUS_ALL') }}</option>
-          <option value="open">{{ t('KANBAN.STATUS_OPEN') }}</option>
-          <option value="won">{{ t('KANBAN.STATUS_WON') }}</option>
-          <option value="lost">{{ t('KANBAN.STATUS_LOST') }}</option>
-        </select>
-        <select
-          v-if="view !== 'reports' && selectedPipelineId"
-          v-model="periodFilter"
-          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-        >
-          <option value="">{{ t('KANBAN.PERIOD_ALL') }}</option>
-          <option value="today">{{ t('KANBAN.PERIOD_TODAY') }}</option>
-          <option value="week">{{ t('KANBAN.PERIOD_WEEK') }}</option>
-          <option value="month">{{ t('KANBAN.PERIOD_MONTH') }}</option>
-          <option value="quarter">{{ t('KANBAN.PERIOD_QUARTER') }}</option>
-        </select>
-        <select
-          v-if="view !== 'reports' && selectedPipelineId"
-          v-model="sourceFilter"
-          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-        >
-          <option value="">{{ t('KANBAN.DEAL_SOURCE_ALL') }}</option>
-          <option value="inbound">{{ t('KANBAN.DEAL_SOURCE_INBOUND') }}</option>
-          <option value="outbound">{{ t('KANBAN.DEAL_SOURCE_OUTBOUND') }}</option>
-          <option value="other">{{ t('KANBAN.DEAL_SOURCE_OTHER') }}</option>
-        </select>
-        <select
-          v-if="view !== 'reports' && selectedPipelineId"
-          v-model="contactTypeFilter"
-          class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-        >
-          <option value="">{{ t('KANBAN.CONTACT_TYPE_ALL') }}</option>
-          <option value="individual">{{ t('KANBAN.CONTACT_TYPE_INDIVIDUAL') }}</option>
-          <option value="company">{{ t('KANBAN.CONTACT_TYPE_COMPANY') }}</option>
-        </select>
+      <div
+        v-if="selectedPipelineId"
+        class="flex shrink-0 overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600"
+      >
         <button
-          v-if="selectedPipelineId"
           type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          @click="onExport"
+          :class="viewButtonClass('kanban')"
+          @click="view = 'kanban'"
         >
-          {{ t('KANBAN.EXPORT_CSV') }}
-        </button>
-        <button
-          v-if="selectedPipelineId"
-          type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          @click="showImportModal = true"
-        >
-          {{ t('KANBAN.IMPORT_CSV') }}
-        </button>
-        <button
-          v-if="isAdministrator && selectedPipelineId"
-          type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          @click="openPipelineSettings('custom-fields')"
-        >
-          {{ t('KANBAN.CUSTOM_FIELDS') }}
-        </button>
-        <button
-          v-if="isAdministrator && selectedPipelineId"
-          type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          @click="openPipelineSettings('automations')"
-        >
-          {{ t('KANBAN.AUTOMATION_RULES') }}
-        </button>
-        <button
-          v-if="isAdministrator"
-          type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          @click="showProductManagerModal = true"
-        >
-          {{ t('KANBAN.PRODUCTS') }}
-        </button>
-        <button
-          v-if="isAdministrator && selectedPipelineId"
-          type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          :title="t('KANBAN.PIPELINE_SETTINGS')"
-          @click="openPipelineSettings('general')"
-        >
-          <span class="i-lucide-settings text-base" />
-        </button>
-        <button
-          v-if="isAdministrator && selectedPipelineId"
-          type="button"
-          :disabled="isCreatingRecapture"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          @click="onCreateRecapture"
-        >
-          {{ t('KANBAN.RECAPTURE_CREATE') }}
+          {{ t('KANBAN.TITLE') }}
         </button>
         <button
           type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          @click="showPipelineModal = true"
+          :class="viewButtonClass('list')"
+          @click="view = 'list'"
         >
-          {{ t('KANBAN.NEW_PIPELINE') }}
+          {{ t('KANBAN.VIEW_LIST') }}
         </button>
         <button
           type="button"
-          :disabled="!selectedPipelineId"
-          class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
-          @click="openNewDeal"
+          :class="viewButtonClass('reports')"
+          @click="view = 'reports'"
         >
-          {{ t('KANBAN.NEW_DEAL') }}
+          {{ t('KANBAN.VIEW_REPORTS') }}
         </button>
       </div>
-    </div>
-    <div
-      v-if="selectedPipelineId && view !== 'reports'"
-      class="flex flex-wrap items-center gap-2"
-    >
-      <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
-        {{ t('KANBAN.FILTER_BY') }}
-      </span>
-      <select
-        v-model="filterField"
-        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+      <div
+        v-if="view !== 'reports' && selectedPipelineId"
+        class="relative min-w-40 max-w-xs flex-1 shrink-0"
       >
-        <option value="">{{ t('KANBAN.FILTER_CHOOSE_FIELD') }}</option>
-        <option
-          v-for="field in filterFields"
-          :key="field.key"
-          :value="field.key"
-        >
-          {{ field.label }}
-        </option>
-      </select>
-      <select
-        v-if="selectedFilterField?.type === 'select'"
-        v-model="filterValue"
-        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-      >
-        <option value="">{{ t('KANBAN.FILTER_CHOOSE_VALUE') }}</option>
-        <option
-          v-for="option in selectedFilterField.options"
-          :key="option.value"
-          :value="option.value"
-        >
-          {{ option.label }}
-        </option>
-      </select>
-      <input
-        v-else-if="selectedFilterField?.type === 'date'"
-        v-model="filterValue"
-        type="date"
-        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-      />
-      <input
-        v-else-if="selectedFilterField"
-        v-model="filterValue"
-        type="text"
-        :placeholder="t('KANBAN.FILTER_VALUE_PLACEHOLDER')"
-        class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-      />
+        <span
+          class="i-lucide-search pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+        />
+        <input
+          v-model="searchQuery"
+          type="search"
+          :placeholder="t('KANBAN.SEARCH_DEALS')"
+          class="w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        />
+      </div>
+      <Popover v-if="view !== 'reports' && selectedPipelineId">
+        <template #default>
+          <button
+            type="button"
+            class="relative flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <span class="i-lucide-list-filter text-base" />
+            {{ t('KANBAN.FILTER') }}
+            <span
+              v-if="activeFilterCount > 0"
+              class="flex size-5 items-center justify-center rounded-full bg-woot-500 text-xs font-semibold text-white"
+            >
+              {{ activeFilterCount }}
+            </span>
+          </button>
+        </template>
+        <template #content="{ hide }">
+          <div class="flex w-80 flex-col gap-3 p-4">
+            <p class="text-sm font-semibold text-slate-900 dark:text-white">
+              {{ t('KANBAN.FILTER') }}
+            </p>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {{ t('KANBAN.STATUS') }}
+              </span>
+              <select
+                v-model="statusFilter"
+                class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">{{ t('KANBAN.STATUS_ALL') }}</option>
+                <option value="open">{{ t('KANBAN.STATUS_OPEN') }}</option>
+                <option value="won">{{ t('KANBAN.STATUS_WON') }}</option>
+                <option value="lost">{{ t('KANBAN.STATUS_LOST') }}</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {{ t('KANBAN.PERIOD') }}
+              </span>
+              <select
+                v-model="periodFilter"
+                class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">{{ t('KANBAN.PERIOD_ALL') }}</option>
+                <option value="today">{{ t('KANBAN.PERIOD_TODAY') }}</option>
+                <option value="week">{{ t('KANBAN.PERIOD_WEEK') }}</option>
+                <option value="month">{{ t('KANBAN.PERIOD_MONTH') }}</option>
+                <option value="quarter">{{ t('KANBAN.PERIOD_QUARTER') }}</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {{ t('KANBAN.DEAL_SOURCE') }}
+              </span>
+              <select
+                v-model="sourceFilter"
+                class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">{{ t('KANBAN.DEAL_SOURCE_ALL') }}</option>
+                <option value="inbound">{{ t('KANBAN.DEAL_SOURCE_INBOUND') }}</option>
+                <option value="outbound">{{ t('KANBAN.DEAL_SOURCE_OUTBOUND') }}</option>
+                <option value="other">{{ t('KANBAN.DEAL_SOURCE_OTHER') }}</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {{ t('KANBAN.CONTACT_TYPE') }}
+              </span>
+              <select
+                v-model="contactTypeFilter"
+                class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">{{ t('KANBAN.CONTACT_TYPE_ALL') }}</option>
+                <option value="individual">{{ t('KANBAN.CONTACT_TYPE_INDIVIDUAL') }}</option>
+                <option value="company">{{ t('KANBAN.CONTACT_TYPE_COMPANY') }}</option>
+              </select>
+            </label>
+            <div class="h-px bg-slate-200 dark:bg-slate-700" />
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {{ t('KANBAN.FILTER_BY') }}
+              </span>
+              <select
+                v-model="filterField"
+                class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">{{ t('KANBAN.FILTER_CHOOSE_FIELD') }}</option>
+                <option
+                  v-for="field in filterFields"
+                  :key="field.key"
+                  :value="field.key"
+                >
+                  {{ field.label }}
+                </option>
+              </select>
+            </label>
+            <select
+              v-if="selectedFilterField?.type === 'select'"
+              v-model="filterValue"
+              class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">{{ t('KANBAN.FILTER_CHOOSE_VALUE') }}</option>
+              <option
+                v-for="option in selectedFilterField.options"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+            <input
+              v-else-if="selectedFilterField?.type === 'date'"
+              v-model="filterValue"
+              type="date"
+              class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            />
+            <input
+              v-else-if="selectedFilterField"
+              v-model="filterValue"
+              type="text"
+              :placeholder="t('KANBAN.FILTER_VALUE_PLACEHOLDER')"
+              class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            />
+            <div class="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                @click="clearAllFilters"
+              >
+                {{ t('KANBAN.FILTER_CLEAR_ALL') }}
+              </button>
+              <span
+                v-if="filteredCount !== null"
+                class="text-sm text-slate-500 dark:text-slate-400"
+              >
+                {{ t('KANBAN.FILTER_COUNT', { count: filteredCount }) }}
+              </span>
+              <button
+                type="button"
+                class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600"
+                @click="hide"
+              >
+                {{ t('KANBAN.DONE') }}
+              </button>
+            </div>
+          </div>
+        </template>
+      </Popover>
+      <Popover>
+        <template #default>
+          <button
+            type="button"
+            :title="t('KANBAN.MORE_ACTIONS')"
+            class="flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <span class="i-lucide-ellipsis text-base" />
+          </button>
+        </template>
+        <template #content="{ hide }">
+          <div class="flex w-64 flex-col gap-0.5 p-2">
+            <button
+              v-if="selectedPipelineId"
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); onExport()"
+            >
+              {{ t('KANBAN.EXPORT_CSV') }}
+            </button>
+            <button
+              v-if="selectedPipelineId"
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); showImportModal = true"
+            >
+              {{ t('KANBAN.IMPORT_CSV') }}
+            </button>
+            <button
+              v-if="isAdministrator && selectedPipelineId"
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); openPipelineSettings('custom-fields')"
+            >
+              {{ t('KANBAN.CUSTOM_FIELDS') }}
+            </button>
+            <button
+              v-if="isAdministrator && selectedPipelineId"
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); openPipelineSettings('automations')"
+            >
+              {{ t('KANBAN.AUTOMATION_RULES') }}
+            </button>
+            <button
+              v-if="isAdministrator"
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); showProductManagerModal = true"
+            >
+              {{ t('KANBAN.PRODUCTS') }}
+            </button>
+            <button
+              v-if="isAdministrator && selectedPipelineId"
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); openPipelineSettings('general')"
+            >
+              {{ t('KANBAN.PIPELINE_SETTINGS') }}
+            </button>
+            <button
+              v-if="isAdministrator && selectedPipelineId"
+              type="button"
+              :disabled="isCreatingRecapture"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); onCreateRecapture()"
+            >
+              {{ t('KANBAN.RECAPTURE_CREATE') }}
+            </button>
+            <button
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); showPipelineModal = true"
+            >
+              {{ t('KANBAN.NEW_PIPELINE') }}
+            </button>
+          </div>
+        </template>
+      </Popover>
       <button
-        v-if="filterField"
         type="button"
-        class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-        @click="clearFilter"
+        :disabled="!selectedPipelineId"
+        class="ml-auto shrink-0 rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+        @click="openNewDeal"
       >
-        {{ t('KANBAN.FILTER_CLEAR') }}
+        {{ t('KANBAN.NEW_DEAL') }}
       </button>
-      <span
-        v-if="filteredCount !== null"
-        class="text-sm text-slate-500 dark:text-slate-400"
-      >
-        {{ t('KANBAN.FILTER_COUNT', { count: filteredCount }) }}
-      </span>
     </div>
     <div
       v-if="uiFlags.isFetching || uiFlags.isFetchingBoard"

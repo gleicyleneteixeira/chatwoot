@@ -19,6 +19,7 @@ const channelTypeIconMap = {
   'Channel::Instagram': 'i-woot-instagram',
   'Channel::Tiktok': 'i-woot-tiktok',
   'Channel::TiktokLite': 'i-woot-tiktok',
+  'Channel::WhatsappLite': 'i-woot-whatsapp',
 };
 
 const providerIconMap = {
@@ -38,6 +39,7 @@ const channelTypeBrandIconMap = {
   'Channel::Instagram': 'i-woot-instagram-color',
   'Channel::Tiktok': 'i-logos-tiktok-icon',
   'Channel::TiktokLite': 'i-logos-tiktok-icon',
+  'Channel::WhatsappLite': 'i-logos-whatsapp-icon',
 };
 
 const providerBrandIconMap = {

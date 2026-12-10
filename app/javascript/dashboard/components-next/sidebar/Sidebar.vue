@@ -491,6 +491,13 @@ const menuItems = computed(() => {
       ],
     },
     {
+      name: 'Leads',
+      label: t('SIDEBAR.LEADS'),
+      icon: 'i-lucide-users-round',
+      to: accountScopedRoute('conversation_kanban'),
+      activeOn: ['conversation_kanban'],
+    },
+    {
       name: 'Contacts',
       label: t('SIDEBAR.CONTACTS'),
       icon: 'i-lucide-contact',
@@ -578,12 +585,6 @@ const menuItems = computed(() => {
           label: t('SIDEBAR.KANBAN'),
           to: accountScopedRoute('kanban_dashboard'),
           activeOn: ['kanban_dashboard'],
-        },
-        {
-          name: 'Conversation kanban',
-          label: t('KANBAN.CONVERSATION_KANBAN'),
-          to: accountScopedRoute('conversation_kanban'),
-          activeOn: ['conversation_kanban'],
         },
         ...pipelines.value.map(pipeline => ({
           name: `Kanban pipeline ${pipeline.id}`,
@@ -786,6 +787,12 @@ const menuItems = computed(() => {
           label: t('SIDEBAR.AUTOMATION'),
           icon: 'i-lucide-repeat',
           to: accountScopedRoute('automation_list'),
+        },
+        {
+          name: 'Settings Flows',
+          label: t('SIDEBAR.FLOWS'),
+          icon: 'i-lucide-workflow',
+          to: accountScopedRoute('flows_list'),
         },
         {
           name: 'Settings Agent Bots',

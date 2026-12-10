@@ -49,6 +49,11 @@
         "DESC": ""
       }
     },
+    "SECTIONS": {
+      "VOLUME": "Conversations & messages",
+      "RESPONSE_TIME": "Response times",
+      "OTHER": "Other metrics"
+    },
     "DATE_RANGE_OPTIONS": {
       "LAST_7_DAYS": "Last 7 days",
       "LAST_14_DAYS": "Last 14 days",

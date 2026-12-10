@@ -134,6 +134,63 @@
           "STATUS_LINK_FALLBACK": "Abrir a página de status da ponte"
         }
       },
+      "WHATSAPP_LITE": {
+        "TITLE": "Canal WhatsApp Lite",
+        "DESC": "Conecte o WhatsApp com o robô WAHA: não precisa da API oficial do WhatsApp. As mensagens chegam aqui e as respostas voltam para o WhatsApp.",
+        "CHANNEL_NAME": {
+          "LABEL": "Nome do Canal",
+          "PLACEHOLDER": "Por favor, insira um nome de canal",
+          "ERROR": "Este campo é obrigatório"
+        },
+        "WAHA_URL": {
+          "LABEL": "URL do WAHA",
+          "PLACEHOLDER": "https://waha-lite.bigcreditos.com.br",
+          "SUBTITLE": "Endereço do seu servidor WAHA (o robô que entra no WhatsApp).",
+          "ERROR": "Informe uma URL válida começando com http"
+        },
+        "API_KEY": {
+          "LABEL": "Chave da API do WAHA (opcional)",
+          "PLACEHOLDER": "Chave da API do WAHA",
+          "SUBTITLE": "Se ficar em branco, é usada a chave da stack do Chatwoot (WHATSAPP_LITE_WAHA_API_KEY)."
+        },
+        "SESSION_NOTE": "A sessão do WAHA usa o identifier da caixa como nome, mostrado abaixo depois da criação.",
+        "SUBMIT_BUTTON": "Criar canal WhatsApp Lite",
+        "CREATED_TITLE": "Canal WhatsApp Lite criado",
+        "CREATED_DESC": "Copie esses valores — o identifier e o secret identificam esta caixa. Depois conecte o WhatsApp com o QR code nas configurações da caixa.",
+        "IDENTIFIER_LABEL": "Identifier da caixa",
+        "SECRET_LABEL": "Secret",
+        "SETTINGS": {
+          "DESC": "Abra o QR code para conectar (ou reconectar) o WhatsApp a esta caixa. Escaneie com o WhatsApp no celular.",
+          "OPEN_QR_BUTTON": "Abrir QR code",
+          "CLOSE_BUTTON": "Fechar",
+          "CHECKING": "Verificando a sessão do WAHA…",
+          "NO_KEY": "Esta caixa foi criada sem a chave da API do WAHA e a stack do Chatwoot não tem nenhuma configurada (WHATSAPP_LITE_WAHA_API_KEY). Configure a variável na stack, ou exclua esta caixa e crie outra preenchendo a chave da API."
+        },
+        "CONTINUE_BUTTON": "Adicionar agentes e concluir",
+        "COPIED": "Copiado para a área de transferência",
+        "ERROR_MESSAGE": "Não foi possível salvar o canal WhatsApp Lite",
+        "SESSION_CREATED": "Conectado ao WAHA — a sessão está pronta. Abra o QR code nas configurações da caixa para conectar o WhatsApp.",
+        "SESSION_EXISTS": "A sessão do WAHA já existe. Abra o QR code nas configurações da caixa para conectar o WhatsApp.",
+        "SESSION_FAILED": "Não foi possível falar com o WAHA, então a sessão não foi criada. Tente de novo.",
+        "SESSION_SKIPPED": "Não há URL do WAHA nem chave da API configurada, então a sessão não foi criada. Preencha a chave ou configure a variável na stack (WHATSAPP_LITE_WAHA_API_KEY).",
+        "RETRY_BUTTON": "Tentar conectar de novo",
+        "RETRY_ERROR": "Ainda não foi possível falar com o WAHA. Tente novamente mais tarde.",
+        "LOGIN": {
+          "TITLE": "Login do WhatsApp",
+          "CONNECTED": "Conectado ao WhatsApp como {account}",
+          "CONNECTED_NO_ACCOUNT": "Conectado ao WhatsApp",
+          "SCAN_QR": "Abra o WhatsApp no celular e escaneie o QR code para entrar.",
+          "QR_ALT": "QR code de login do WhatsApp",
+          "REQUEST_QR_BUTTON": "Pedir QR code",
+          "REFRESH_QR_BUTTON": "Gerar outro QR code",
+          "WAITING": "Aguardando o login do WhatsApp…",
+          "WAHA_ERROR": "Não foi possível falar com o WAHA. Confira se o WAHA está no ar e tente de novo.",
+          "QR_ERROR": "Não foi possível pegar o QR code. Tente de novo.",
+          "LOGOUT_BUTTON": "Desconectar",
+          "LOGOUT_CONFIRM": "Desconectar este número do WhatsApp? Será preciso escanear o QR code de novo para reconectar.",
+          "LOGOUT_ERROR": "Não foi possível desconectar. Tente de novo."
+        }
+      },
       "TWITTER": {
         "HELP": "Para adicionar seu perfil do Twitter como um canal, você precisa autenticar seu perfil do Twitter clicando em 'Entrar com o Twitter' ",
         "ERROR_MESSAGE": "Houve um erro ao conectar com o Twitter, por favor, tente novamente",
@@ -847,6 +904,10 @@
             "TITLE": "TikTok Lite",
             "DESCRIPTION": "Leia e responda DMs e comentários do TikTok com o robô (login por QR, sem API oficial)"
           },
+          "WHATSAPP_LITE": {
+            "TITLE": "WhatsApp Lite",
+            "DESCRIPTION": "Leia e responda mensagens do WhatsApp com o robô WAHA (login por QR, sem API oficial)"
+          },
           "VOICE": {
             "TITLE": "Voz",
             "DESCRIPTION": "Integre com o Twilio Voice"
@@ -1033,7 +1094,8 @@
       "ACCOUNT_HEALTH": "Saúde da conta",
       "CSAT": "CSAT",
       "UNOAPI_CONFIGURATION": "Configuração do Unoapi",
-      "TIKTOK_LITE_LOGIN": "Login do TikTok"
+      "TIKTOK_LITE_LOGIN": "Login do TikTok",
+      "WHATSAPP_LITE_LOGIN": "Login do WhatsApp"
     },
     "CHANNEL_PREFERENCES": "Preferências do Canal",
     "WIDGET_FEATURES": "Recursos do widget",
@@ -1569,6 +1631,7 @@
       "INSTAGRAM": "Instagram",
       "TIKTOK": "TikTok",
       "TIKTOK_LITE": "TikTok Lite",
+      "WHATSAPP_LITE": "WhatsApp Lite",
       "VOICE": "Voz",
       "NOTIFICA_ME": "NotificaMe",
       "INTERNAL": "Internal chat"

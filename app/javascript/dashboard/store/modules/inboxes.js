@@ -388,6 +388,22 @@ export const actions = {
     const response = await InboxesAPI.submitTiktokLiteLoginTap(inboxId, tap);
     return response.data.ok;
   },
+  retryWhatsappLiteSession: async (_, inboxId) => {
+    const response = await InboxesAPI.retryWhatsappLiteSession(inboxId);
+    return response.data.waha_session_status;
+  },
+  getWhatsappLiteLoginState: async (_, inboxId) => {
+    const response = await InboxesAPI.getWhatsappLiteLoginState(inboxId);
+    return response.data;
+  },
+  requestWhatsappLiteLoginQr: async (_, inboxId) => {
+    const response = await InboxesAPI.requestWhatsappLiteLoginQr(inboxId);
+    return response.data.ok;
+  },
+  logoutWhatsappLite: async (_, inboxId) => {
+    const response = await InboxesAPI.logoutWhatsappLite(inboxId);
+    return response.data.ok;
+  },
   createCSATTemplate: async (_, { inboxId, template }) => {
     const response = await InboxesAPI.createCSATTemplate(inboxId, template);
     return response.data;

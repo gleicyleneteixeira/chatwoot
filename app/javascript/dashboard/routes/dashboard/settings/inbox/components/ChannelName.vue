@@ -42,6 +42,7 @@ const i18nMap = {
   'Channel::Internal': 'INTERNAL',
   'Channel::Tiktok': 'TIKTOK',
   'Channel::TiktokLite': 'TIKTOK_LITE',
+  'Channel::WhatsappLite': 'WHATSAPP_LITE',
 };
 
 const twilioChannelName = () => {

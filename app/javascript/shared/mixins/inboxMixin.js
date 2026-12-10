@@ -16,6 +16,7 @@ export const INBOX_FEATURE_MAP = {
     INBOX_TYPES.TELEGRAM,
     INBOX_TYPES.TIKTOK,
     INBOX_TYPES.TIKTOK_LITE,
+    INBOX_TYPES.WHATSAPP_LITE,
     INBOX_TYPES.API,
     INBOX_TYPES.NOTIFICA_ME,
   ],
@@ -26,6 +27,7 @@ export const INBOX_FEATURE_MAP = {
     INBOX_TYPES.TELEGRAM,
     INBOX_TYPES.TIKTOK,
     INBOX_TYPES.TIKTOK_LITE,
+    INBOX_TYPES.WHATSAPP_LITE,
     INBOX_TYPES.API,
     INBOX_TYPES.NOTIFICA_ME,
   ],
@@ -46,9 +48,11 @@ export default {
       return this.isAnEmailChannel && this.inbox.provider === 'google';
     },
     isAPIInbox() {
-      return [INBOX_TYPES.API, INBOX_TYPES.TIKTOK_LITE].includes(
-        this.channelType
-      );
+      return [
+        INBOX_TYPES.API,
+        INBOX_TYPES.TIKTOK_LITE,
+        INBOX_TYPES.WHATSAPP_LITE,
+      ].includes(this.channelType);
     },
     isATwitterInbox() {
       return this.channelType === INBOX_TYPES.TWITTER;
@@ -154,6 +158,12 @@ export default {
         this.channelType === INBOX_TYPES.TIKTOK_LITE ||
         this.inbox?.tiktok_lite === true
       );
+    },
+    // No whatsapp_lite flag exists in the inbox JSON (unlike tiktok_lite):
+    // new Lite inboxes are stored with channel_type Channel::WhatsappLite,
+    // so the channel type alone identifies them.
+    isAWhatsappLiteChannel() {
+      return this.channelType === INBOX_TYPES.WHATSAPP_LITE;
     },
   },
   methods: {

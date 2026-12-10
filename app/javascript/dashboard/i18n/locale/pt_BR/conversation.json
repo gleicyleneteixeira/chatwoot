@@ -345,6 +345,10 @@
       "TIP_AUDIORECORDER_ICON": "Gravar áudio",
       "TIP_AUDIORECORDER_PERMISSION": "Permitir acesso ao áudio",
       "TIP_AUDIORECORDER_ERROR": "Não foi possível acessar o microfone",
+      "TIP_PAUSE_AUDIO_RECORDING": "Pausar gravação",
+      "TIP_RESUME_AUDIO_RECORDING": "Continuar gravação",
+      "TIP_PLAY_RECORDED_AUDIO": "Ouvir áudio gravado",
+      "TIP_PAUSE_RECORDED_AUDIO": "Pausar áudio gravado",
       "PIX_PAYMENT": {
         "TOOLTIP": "Enviar solicitação de pagamento PIX",
         "CONFIRM_TITLE": "Enviar chave PIX?",

@@ -113,6 +113,13 @@ const channelList = computed(() => {
     icon: 'i-woot-tiktok',
   });
 
+  channels.push({
+    key: 'whatsapp_lite',
+    title: t('INBOX_MGMT.ADD.AUTH.CHANNEL.WHATSAPP_LITE.TITLE'),
+    description: t('INBOX_MGMT.ADD.AUTH.CHANNEL.WHATSAPP_LITE.DESCRIPTION'),
+    icon: 'i-woot-whatsapp',
+  });
+
   return channels;
 });
 

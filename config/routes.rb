@@ -143,6 +143,9 @@ Rails.application.routes.draw do
             resources :pipeline_automations, only: [:index, :show, :create, :update, :destroy]
             resources :lead_scoring_rules, only: [:index, :show, :create, :update, :destroy]
           end
+          # Construtor de fluxos (Typebot dentro do Chatwoot), parte 1:
+          # construtor + blocos básicos + gatilho na conversa.
+          resources :conversation_flows, only: [:index, :show, :create, :update, :destroy]
           resources :stages, only: [:index, :show, :create, :update, :destroy] do
             member do
               post :bulk_message
@@ -354,6 +357,10 @@ Rails.application.routes.draw do
             post :tiktok_lite_login_code, on: :member
             post :tiktok_lite_login_tap, on: :member
             get :tiktok_lite_login_puzzle, on: :member
+            post :retry_whatsapp_lite_session, on: :member
+            get :whatsapp_lite_login_state, on: :member
+            post :whatsapp_lite_login_qr, on: :member
+            post :whatsapp_lite_logout, on: :member
             if ChatwootApp.enterprise?
               resource :conference, only: %i[create destroy], controller: 'conference' do
                 get :token, on: :member
@@ -639,6 +646,9 @@ Rails.application.routes.draw do
 
       post 'webhooks/stripe', to: 'webhooks/stripe#process_payload'
       post 'webhooks/firecrawl', to: 'webhooks/firecrawl#process_payload'
+      # Gatilho "Receber Webhook" do construtor de fluxos (parte 1):
+      # POST /api/v1/conversation_flows/:id/trigger com X-Flow-Token.
+      post 'conversation_flows/:id/trigger', to: 'conversation_flow_webhooks#trigger'
     end
   end
 
@@ -726,6 +736,7 @@ Rails.application.routes.draw do
   post 'webhooks/sms/:phone_number', to: 'webhooks/sms#process_payload'
   get 'webhooks/whatsapp/:phone_number', to: 'webhooks/whatsapp#verify'
   post 'webhooks/whatsapp/:phone_number', to: 'webhooks/whatsapp#process_payload'
+  post 'webhooks/whatsapp_lite/:identifier', to: 'webhooks/whatsapp_lite#process_payload'
   get 'webhooks/instagram', to: 'webhooks/instagram#verify'
   post 'webhooks/instagram', to: 'webhooks/instagram#events'
   post 'webhooks/tiktok', to: 'webhooks/tiktok#events'

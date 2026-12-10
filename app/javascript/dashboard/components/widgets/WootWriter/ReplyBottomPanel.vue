@@ -212,9 +212,17 @@ export default {
         // !isSafari
       );
     },
-    showAudioPlayStopButton() {
+    showAudioCentralButton() {
+      // WhatsApp-style: while recording, the round button in the send slot
+      // pauses the recording; while paused it resumes it. It stays visible
+      // after the recording finishes, to play/pause the recorded preview.
       if (this.isEditorDisabled) return false;
       return this.showAudioRecorder && this.isRecordingAudio;
+    },
+    showSendButton() {
+      // While actively recording, the central pause button takes the send
+      // slot. Send comes back once the recording is paused or finished.
+      return !this.isRecordingAudio || this.recordingAudioState !== '';
     },
     hideEmojiAndStickerButtons() {
       return this.isRecordingAudio || this.recordingAudioState === 'playing';
@@ -240,17 +248,38 @@ export default {
     enableDragAndDrop() {
       return !this.newConversationModalActive;
     },
-    audioRecorderPlayStopIcon() {
+    audioCentralButtonIcon() {
       switch (this.recordingAudioState) {
         // playing paused recording stopped inactive destroyed
         case 'playing':
-          return 'i-ph-pause';
+          return 'i-ph-pause-fill';
+        case 'recording-paused':
         case 'paused':
-          return 'i-ph-play';
         case 'stopped':
-          return 'i-ph-play';
+          return 'i-ph-play-fill';
         default:
-          return 'i-ph-stop';
+          return 'i-ph-pause-fill';
+      }
+    },
+    audioCentralButtonTooltip() {
+      switch (this.recordingAudioState) {
+        case 'recording-paused':
+          return this.$t(
+            'CONVERSATION.REPLYBOX.TIP_RESUME_AUDIO_RECORDING'
+          );
+        case 'playing':
+          return this.$t(
+            'CONVERSATION.REPLYBOX.TIP_PAUSE_RECORDED_AUDIO'
+          );
+        case 'paused':
+        case 'stopped':
+          return this.$t(
+            'CONVERSATION.REPLYBOX.TIP_PLAY_RECORDED_AUDIO'
+          );
+        default:
+          return this.$t(
+            'CONVERSATION.REPLYBOX.TIP_PAUSE_AUDIO_RECORDING'
+          );
       }
     },
     showMessageSignatureButton() {
@@ -382,15 +411,6 @@ export default {
         @click="toggleAudioRecorder"
       />
       <NextButton
-        v-if="showAudioPlayStopButton"
-        :icon="audioRecorderPlayStopIcon"
-        slate
-        faded
-        sm
-        :label="recordingAudioDurationText"
-        @click="toggleAudioRecorderPlayPause"
-      />
-      <NextButton
         v-if="showMessageSignatureButton"
         v-tooltip.top-end="signatureToggleTooltip"
         icon="i-ph-signature"
@@ -466,7 +486,25 @@ export default {
         :disabled="isSendDisabled"
         @click="onSchedule"
       />
+      <span
+        v-if="showAudioCentralButton"
+        class="self-center text-sm tabular-nums text-n-slate-12"
+      >
+        {{ recordingAudioDurationText }}
+      </span>
       <NextButton
+        v-if="showAudioCentralButton"
+        v-tooltip.top-end="audioCentralButtonTooltip"
+        :icon="audioCentralButtonIcon"
+        :aria-label="audioCentralButtonTooltip"
+        slate
+        outline
+        sm
+        class="!rounded-full"
+        @click="toggleAudioRecorderPlayPause"
+      />
+      <NextButton
+        v-if="showSendButton"
         v-tooltip.top-end="sendButtonText"
         icon="i-lucide-send"
         :aria-label="sendButtonText"

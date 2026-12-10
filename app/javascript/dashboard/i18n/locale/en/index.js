@@ -26,6 +26,7 @@ import integrationApps from './integrationApps.json';
 import integrations from './integrations.json';
 import aiHub from './aiHub.json';
 import kanban from './kanban.json';
+import conversationFlow from './conversationFlow.json';
 import labelsMgmt from './labelsMgmt.json';
 import login from './login.json';
 import macros from './macros.json';
@@ -75,6 +76,7 @@ export default {
   ...integrations,
   ...aiHub,
   ...kanban,
+  ...conversationFlow,
   ...labelsMgmt,
   ...login,
   ...macros,

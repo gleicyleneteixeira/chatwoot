@@ -12,6 +12,7 @@ export const INBOX_TYPES = {
   INSTAGRAM: 'Channel::Instagram',
   TIKTOK: 'Channel::Tiktok',
   TIKTOK_LITE: 'Channel::TiktokLite',
+  WHATSAPP_LITE: 'Channel::WhatsappLite',
   NOTIFICA_ME: 'Channel::NotificaMe',
   VOICE: 'Channel::Voice',
   INTERNAL: 'Channel::Internal',
@@ -73,6 +74,7 @@ const INBOX_ICON_MAP_FILL = {
   [INBOX_TYPES.INSTAGRAM]: 'i-ri-instagram-fill',
   [INBOX_TYPES.TIKTOK]: 'i-ri-tiktok-fill',
   [INBOX_TYPES.TIKTOK_LITE]: 'i-ri-tiktok-fill',
+  [INBOX_TYPES.WHATSAPP_LITE]: 'i-ri-whatsapp-fill',
   [INBOX_TYPES.NOTIFICA_ME]: 'i-ri-instagram-fill',
   [INBOX_TYPES.VOICE]: 'i-ri-phone-fill',
   [INBOX_TYPES.INTERNAL]: 'i-ri-chat-1-fill',
@@ -92,6 +94,7 @@ const INBOX_ICON_MAP_LINE = {
   [INBOX_TYPES.INSTAGRAM]: 'i-ri-instagram-line',
   [INBOX_TYPES.TIKTOK]: 'i-ri-tiktok-line',
   [INBOX_TYPES.TIKTOK_LITE]: 'i-ri-tiktok-line',
+  [INBOX_TYPES.WHATSAPP_LITE]: 'i-ri-whatsapp-line',
   [INBOX_TYPES.NOTIFICA_ME]: 'i-ri-instagram-fill',
   [INBOX_TYPES.VOICE]: 'i-ri-phone-line',
   [INBOX_TYPES.INTERNAL]: 'i-ri-chat-1-line',
@@ -153,6 +156,9 @@ export const getReadableInboxByType = (type, phoneNumber) => {
     case INBOX_TYPES.TIKTOK_LITE:
       return 'tiktok_lite';
 
+    case INBOX_TYPES.WHATSAPP_LITE:
+      return 'whatsapp_lite';
+
     case INBOX_TYPES.VOICE:
       return 'voice';
 
@@ -200,6 +206,9 @@ export const getInboxClassByType = (type, phoneNumber) => {
 
     case INBOX_TYPES.TIKTOK:
       return 'brand-tiktok';
+
+    case INBOX_TYPES.WHATSAPP_LITE:
+      return 'brand-whatsapp';
 
     default:
       return 'chat';

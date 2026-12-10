@@ -152,8 +152,24 @@ class Inbox < ApplicationRecord
     channel_type == 'Channel::WebWidget'
   end
 
+  # WhatsappLite stays in api? like TiktokLite: it reuses the Channel::Api
+  # table (identifier/secret exist on the channel), so the API-inbox
+  # behaviours (reset_secret, public message status update, inbox JSON)
+  # apply to it too. It is NOT Channel::Whatsapp, so nothing in the
+  # official WhatsApp provider path treats it as such.
   def api?
-    ['Channel::Api', 'Channel::TiktokLite'].include?(channel_type)
+    ['Channel::Api', 'Channel::TiktokLite', 'Channel::WhatsappLite'].include?(channel_type)
+  end
+
+  def whatsapp_lite?
+    return true if channel_type == 'Channel::WhatsappLite'
+
+    # O Lite reaproveita a tabela do Channel::Api, que não tem coluna
+    # `type`: o Rails grava a caixa como Channel::Api no polimorfismo
+    # (polymorphic_name da subclasse é a classe base). A caixa Lite é
+    # a que foi criada com waha_url no additional_attributes.
+    channel_type == 'Channel::Api' &&
+      channel&.additional_attributes&.dig('waha_url').present?
   end
 
   def tiktok_lite?

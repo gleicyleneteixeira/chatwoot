@@ -299,10 +299,13 @@ export default {
       return !this.newConversationModalActive;
     },
     audioActionIcon() {
-      if (!this.recordingAudioState) return 'i-ph-stop-fill';
-      return this.recordingAudioState === 'playing'
-        ? 'i-ph-pause-fill'
-        : 'i-ph-play-fill';
+      // Same central toggle as the classic composer: while recording it
+      // pauses, while paused it resumes; after the recording finishes it
+      // plays/pauses the recorded preview.
+      if (!this.recordingAudioState || this.recordingAudioState === 'playing') {
+        return 'i-ph-pause-fill';
+      }
+      return 'i-ph-play-fill';
     },
     charLengthClass() {
       return this.charactersRemaining < 0 ? 'text-n-ruby-9' : 'text-n-slate-11';
@@ -429,7 +432,7 @@ export default {
         @click="$emit('restartAudioRecorder')"
       />
       <NextButton
-        v-if="hasRecordedAudio"
+        v-if="hasRecordedAudio || recordingAudioState === 'recording-paused'"
         v-tooltip.top="sendButtonText"
         icon="i-lucide-send"
         color="blue"
