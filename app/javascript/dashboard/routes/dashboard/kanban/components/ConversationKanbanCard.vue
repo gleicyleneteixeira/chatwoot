@@ -1,10 +1,9 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { getInboxIconByType } from 'dashboard/helper/inbox';
 import { dynamicTime, shortTimestamp } from 'shared/helpers/timeHelper';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
-import Icon from 'dashboard/components-next/icon/Icon.vue';
+import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 
 const props = defineProps({
   conversation: {
@@ -44,16 +43,56 @@ const lastActivityAt = computed(() => {
     props.conversation.timestamp || props.conversation.last_activity_at;
   return timestamp ? shortTimestamp(dynamicTime(timestamp)) : '';
 });
-const inboxIcon = computed(() => {
-  const channelType =
-    props.inbox?.channel_type || props.conversation.meta?.channel || '';
-  return getInboxIconByType(channelType, props.inbox?.medium);
-});
+// ChannelIcon precisa de um objeto caixa; quando a caixa não veio
+// carregada, usa o canal da conversa (Channel::...). O ícone sai na cor
+// da marca (WhatsApp verde, TikTok, etc.), igual ao Kommo.
+const channelInbox = computed(
+  () =>
+    props.inbox ?? {
+      channel_type: props.conversation.meta?.channel || '',
+    }
+);
+// "de: WhatsApp" / "de: TikTok": o nome da caixa é o que a usuária
+// reconhece, igual ao "from: Instagram" do Kommo.
+const inboxLabel = computed(() => props.inbox?.name || '');
 const labelColor = title => {
   const found = (props.accountLabels || []).find(
     label => label.title === title
   );
   return found?.color || '#94a3b8';
+};
+
+// O clique no card abre a conversa, mas um arraste não pode abrir: o
+// Sortable do vuedraggable suprime o clique depois de arrastar no
+// desktop, e no toque ele nem chega a disparar sem o delay do Draggable
+// (o quadro já usa :delay 200 só no toque). A guarda aqui é a segunda
+// camada: só abre quando o ponteiro quase não se moveu e não ficou
+// pressionado, ou seja, foi um toque/clique de verdade, não um arraste.
+const pointerStart = ref(null);
+const lastPointer = ref({ x: 0, y: 0 });
+const recordPointerStart = event => {
+  pointerStart.value = {
+    x: event.clientX,
+    y: event.clientY,
+    time: Date.now(),
+  };
+  lastPointer.value = { x: event.clientX, y: event.clientY };
+};
+const recordPointerMove = event => {
+  lastPointer.value = { x: event.clientX, y: event.clientY };
+};
+const openIfClick = () => {
+  const start = pointerStart.value;
+  pointerStart.value = null;
+  if (!start) {
+    emit('open', props.conversation);
+    return;
+  }
+  const moved =
+    Math.abs(start.x - lastPointer.value.x) +
+    Math.abs(start.y - lastPointer.value.y);
+  const heldMs = Date.now() - start.time;
+  if (moved <= 8 && heldMs <= 600) emit('open', props.conversation);
 };
 </script>
 
@@ -61,47 +100,63 @@ const labelColor = title => {
   <div
     role="button"
     tabindex="0"
-    class="cursor-pointer rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
+    class="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
     :class="selected ? 'ring-2 ring-violet-400 dark:ring-violet-500' : ''"
-    @click="emit('open', conversation)"
+    @pointerdown="recordPointerStart"
+    @pointermove="recordPointerMove"
+    @click="openIfClick"
     @keydown.enter="emit('open', conversation)"
   >
-    <div class="flex items-start gap-2">
+    <div class="flex items-start gap-2.5">
       <input
         type="checkbox"
         :checked="selected"
-        class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-violet-500"
+        class="mt-2 h-4 w-4 shrink-0 cursor-pointer accent-violet-500"
         :aria-label="contactName"
         @click.stop="emit('toggle-select', conversation)"
       />
       <Avatar
         :name="contactName"
         :src="sender.thumbnail"
-        :size="32"
+        :size="40"
         rounded-full
       />
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="truncate text-sm font-semibold text-slate-900 dark:text-white">
+          <h4
+            class="truncate text-sm font-semibold text-slate-900 dark:text-white"
+          >
             {{ contactName }}
           </h4>
           <span class="shrink-0 text-xs text-slate-400 dark:text-slate-500">
             {{ lastActivityAt }}
           </span>
         </div>
-        <div class="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-          <Icon :icon="inboxIcon" class="size-3.5 shrink-0" />
-          <span class="truncate">{{ inbox?.name || '' }}</span>
+        <div
+          v-if="inboxLabel"
+          class="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
+        >
+          <ChannelIcon
+            :inbox="channelInbox"
+            use-brand-icon
+            class="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
+          />
+          <span class="truncate">
+            {{ t('KANBAN.CONVERSATION_KANBAN_FROM', { channel: inboxLabel }) }}
+          </span>
         </div>
       </div>
     </div>
     <p
       v-if="lastMessage"
-      class="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-300"
+      class="mt-2.5 line-clamp-2 rounded-lg bg-slate-100 px-2.5 py-1.5 text-sm text-slate-600 dark:bg-slate-700/60 dark:text-slate-300"
     >
       {{ lastMessage }}
     </p>
-    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+    <div
+      v-if="(conversation.labels || []).length > 0"
+      class="mt-2 flex flex-wrap items-center gap-1.5"
+    >
       <!-- Cor da etiqueta vem do dado (cada etiqueta tem sua cor): não dá para ser classe Tailwind. -->
       <span
         v-for="label in conversation.labels || []"
@@ -112,10 +167,16 @@ const labelColor = title => {
         {{ label }}
       </span>
       <span
-        class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+        class="ml-auto text-xs text-slate-400 dark:text-slate-500"
       >
         {{ assigneeName }}
       </span>
     </div>
+    <p
+      v-else
+      class="mt-2 text-right text-xs text-slate-400 dark:text-slate-500"
+    >
+      {{ assigneeName }}
+    </p>
   </div>
 </template>

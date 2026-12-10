@@ -12,10 +12,29 @@ module Enterprise::Concerns::Conversation
 
     before_validation :validate_sla_policy, if: -> { sla_policy_id_changed? }
     around_save :ensure_applied_sla_is_created, if: -> { sla_policy_id_changed? }
+
+    # A resolved conversation that opens again starts a new SLA episode:
+    # the FRT/RT clock restarts from the reopen instead of staying
+    # anchored on the original creation date.
+    after_update_commit :reset_sla_cycle_on_reopen,
+                        if: -> { saved_change_to_status? && open? && status_before_last_save == 'resolved' }
   end
 
   def sla_applicable?
     !contact&.blocked?
+  end
+
+  def reset_sla_cycle_on_reopen
+    return if applied_sla.blank?
+
+    # Non-bang on purpose: this runs inside the message-create callback
+    # chain (reopen_conversation), and a failure here must never break
+    # sending the message that reopened the conversation.
+    return unless applied_sla.update(cycle_started_at: Time.current, sla_status: :active)
+
+    # AppliedSla only dispatches a conversation update when sla_status
+    # changed; push the fresh due dates to the frontend otherwise.
+    dispatch_conversation_updated_event unless applied_sla.saved_change_to_sla_status?
   end
 
   private

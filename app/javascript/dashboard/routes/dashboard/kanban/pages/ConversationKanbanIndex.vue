@@ -413,6 +413,8 @@ const onBulkAssignTeam = team =>
           group="conversation-kanban"
           item-key="id"
           :disabled="isSearching"
+          :delay="200"
+          :delay-on-touch-only="true"
           class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2"
           @change="onListChange(status, $event)"
         >

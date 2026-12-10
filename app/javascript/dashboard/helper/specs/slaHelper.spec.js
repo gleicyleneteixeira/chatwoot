@@ -87,7 +87,7 @@ describe('#SLA Helpers', () => {
         expect(result.type).toBe('RT');
       });
 
-      it('returns missed FRT when first reply was made after due time', () => {
+      it('does not return FRT when first reply was made after due time', () => {
         const appliedSla = {
           sla_frt_due_at: currentTimestamp - 600,
           sla_rt_due_at: currentTimestamp + 1800,
@@ -99,13 +99,16 @@ describe('#SLA Helpers', () => {
 
         const result = evaluateSLAStatus({ appliedSla, chat });
 
-        expect(result.type).toBe('FRT');
-        expect(result.threshold).toBe('10m');
-        expect(result.icon).toBe('flame');
-        expect(result.isSlaMissed).toBe(true);
+        // The late first reply still closes the FRT phase: the pill
+        // resets to the live RT countdown instead of showing the
+        // missed FRT forever.
+        expect(result.type).toBe('RT');
+        expect(result.threshold).toBe('30m');
+        expect(result.icon).toBe('alarm');
+        expect(result.isSlaMissed).toBe(false);
       });
 
-      it('returns missed FRT when live first reply timestamp is an ISO string after due time', () => {
+      it('does not return FRT when live first reply timestamp is an ISO string after due time', () => {
         const appliedSla = {
           sla_frt_due_at: currentTimestamp - 600,
           sla_rt_due_at: currentTimestamp + 1800,
@@ -119,10 +122,10 @@ describe('#SLA Helpers', () => {
 
         const result = evaluateSLAStatus({ appliedSla, chat });
 
-        expect(result.type).toBe('FRT');
-        expect(result.threshold).toBe('10m');
-        expect(result.icon).toBe('flame');
-        expect(result.isSlaMissed).toBe(true);
+        expect(result.type).toBe('RT');
+        expect(result.threshold).toBe('30m');
+        expect(result.icon).toBe('alarm');
+        expect(result.isSlaMissed).toBe(false);
       });
 
       it('uses the due time for a missed FRT event created after the deadline', () => {
@@ -187,7 +190,7 @@ describe('#SLA Helpers', () => {
         expect(result.type).not.toBe('NRT');
       });
 
-      it('returns missed NRT when a recorded NRT miss exists after response', () => {
+      it('does not return NRT when a recorded NRT miss exists after response', () => {
         const appliedSla = { sla_rt_due_at: currentTimestamp + 1800 };
         const chat = {
           first_reply_created_at: currentTimestamp - 7200,
@@ -200,13 +203,15 @@ describe('#SLA Helpers', () => {
 
         const result = evaluateSLAStatus({ appliedSla, chat, slaEvents });
 
-        expect(result.type).toBe('NRT');
-        expect(result.threshold).toBe('15m');
-        expect(result.icon).toBe('flame');
-        expect(result.isSlaMissed).toBe(true);
+        // The agent replied, so the recorded NRT miss is history: the
+        // pill resets to the live RT countdown.
+        expect(result.type).toBe('RT');
+        expect(result.threshold).toBe('30m');
+        expect(result.icon).toBe('alarm');
+        expect(result.isSlaMissed).toBe(false);
       });
 
-      it('uses the recorded event time for a missed NRT with a new active NRT timer', () => {
+      it('returns the live NRT countdown when a recorded NRT miss exists with a new active NRT timer', () => {
         const appliedSla = {
           sla_nrt_due_at: currentTimestamp + 300,
           sla_rt_due_at: currentTimestamp + 1800,
@@ -222,10 +227,12 @@ describe('#SLA Helpers', () => {
 
         const result = evaluateSLAStatus({ appliedSla, chat, slaEvents });
 
+        // The old miss belongs to a previous wait: the current wait has
+        // not breached yet, so the pill shows its live countdown.
         expect(result.type).toBe('NRT');
-        expect(result.threshold).toBe('30m');
-        expect(result.icon).toBe('flame');
-        expect(result.isSlaMissed).toBe(true);
+        expect(result.threshold).toBe('5m');
+        expect(result.icon).toBe('alarm');
+        expect(result.isSlaMissed).toBe(false);
       });
 
       it('does not return NRT when first reply not made', () => {
@@ -319,6 +326,80 @@ describe('#SLA Helpers', () => {
         const result = evaluateSLAStatus({ appliedSla, chat });
 
         expect(result.type).toBe('');
+      });
+    });
+
+    describe('reset on reply, resolve and reopen', () => {
+      it('returns empty status on a resolved conversation even with recorded miss events', () => {
+        const appliedSla = {
+          sla_frt_due_at: currentTimestamp - 3600,
+          sla_nrt_due_at: currentTimestamp - 1800,
+          sla_rt_due_at: currentTimestamp - 3600,
+        };
+        const chat = {
+          first_reply_created_at: currentTimestamp - 7200,
+          waiting_since: null,
+          status: 'resolved',
+        };
+        const slaEvents = [
+          { event_type: 'frt', created_at: currentTimestamp - 3500 },
+          { event_type: 'nrt', created_at: currentTimestamp - 1700 },
+          { event_type: 'rt', created_at: currentTimestamp - 3500 },
+        ];
+
+        const result = evaluateSLAStatus({ appliedSla, chat, slaEvents });
+
+        expect(result).toEqual({
+          type: '',
+          threshold: '',
+          icon: '',
+          isSlaMissed: false,
+        });
+      });
+
+      it('does not return a recorded FRT miss once the first reply was made', () => {
+        const appliedSla = {
+          sla_frt_due_at: currentTimestamp - 3600,
+          sla_rt_due_at: currentTimestamp + 1800,
+        };
+        const chat = {
+          first_reply_created_at: currentTimestamp - 300,
+          status: 'open',
+        };
+        const slaEvents = [
+          { event_type: 'frt', created_at: currentTimestamp - 3500 },
+        ];
+
+        const result = evaluateSLAStatus({ appliedSla, chat, slaEvents });
+
+        expect(result.type).toBe('RT');
+        expect(result.isSlaMissed).toBe(false);
+      });
+
+      it('does not show a stale RT miss on a reopened conversation with a fresh SLA cycle', () => {
+        // Customer said goodbye, the conversation was resolved, and the
+        // customer messaged again a month later: the backend restarts the
+        // SLA cycle from the reopen, so the due dates are fresh and the
+        // old RT miss event must not make the new episode look overdue.
+        const appliedSla = {
+          sla_nrt_due_at: currentTimestamp + 1800,
+          sla_rt_due_at: currentTimestamp + 7200,
+        };
+        const chat = {
+          first_reply_created_at: currentTimestamp - 2592000,
+          waiting_since: currentTimestamp - 60,
+          status: 'open',
+        };
+        const slaEvents = [
+          { event_type: 'rt', created_at: currentTimestamp - 2592000 },
+        ];
+
+        const result = evaluateSLAStatus({ appliedSla, chat, slaEvents });
+
+        expect(result.type).toBe('NRT');
+        expect(result.threshold).toBe('30m');
+        expect(result.icon).toBe('alarm');
+        expect(result.isSlaMissed).toBe(false);
       });
     });
 

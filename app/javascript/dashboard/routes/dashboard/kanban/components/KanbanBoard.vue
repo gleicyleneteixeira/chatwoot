@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Draggable from 'vuedraggable';
 import DealCard from './DealCard.vue';
@@ -87,6 +87,24 @@ const formattedTotal = amountInCents => {
   }).format((amountInCents || 0) / 100);
 };
 
+// Barra de progresso da coluna, estilo Krayin: a parte do valor total do
+// quadro que está nesta etapa. A largura vem do dado, então é :style
+// (mesma exceção documentada das cores de etiqueta, que também vêm do
+// dado e não existem como classe Tailwind).
+const boardTotalAmount = computed(() =>
+  props.stages.reduce(
+    (sum, stage) => sum + (stage.total_amount_in_cents || 0),
+    0
+  )
+);
+
+const stageProgress = stage => {
+  if (!boardTotalAmount.value) return 0;
+  return Math.round(
+    ((stage.total_amount_in_cents || 0) / boardTotalAmount.value) * 100
+  );
+};
+
 const positionForMove = (stageId, movedDealId) => {
   const list = localDeals.value[stageId] || [];
   const index = list.findIndex(deal => deal.id === movedDealId);
@@ -150,7 +168,7 @@ const confirmRenameStage = stage => {
     <div
       v-for="stage in stages"
       :key="stage.id"
-      class="flex w-72 shrink-0 flex-col rounded-xl bg-slate-100 p-2 dark:border dark:border-slate-800 dark:bg-slate-900/80"
+      class="flex w-72 shrink-0 flex-col rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900/80"
     >
       <div class="mb-2 px-1">
         <div class="flex items-center justify-between gap-2">
@@ -168,7 +186,7 @@ const confirmRenameStage = stage => {
             class="truncate text-left text-sm font-semibold text-slate-800 hover:underline dark:text-slate-100"
             @click="startRenameStage(stage)"
           >
-            {{ stage.name }}
+            {{ stage.name }} ({{ stage.total_deals }})
           </button>
           <div class="flex shrink-0 items-center gap-1">
             <button
@@ -212,9 +230,16 @@ const confirmRenameStage = stage => {
           </div>
         </div>
         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {{ stage.total_deals }} {{ t('KANBAN.DEALS') }} ·
           {{ formattedTotal(stage.total_amount_in_cents) }}
         </p>
+        <div
+          class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+        >
+          <div
+            class="h-full rounded-full bg-green-500"
+            :style="{ width: `${stageProgress(stage)}%` }"
+          />
+        </div>
       </div>
       <Draggable
         v-model="localDeals[stage.id]"

@@ -17,6 +17,14 @@ const props = defineProps({
     type: Number,
     default: 1000,
   },
+  // When true, the pill only shows when the SLA is actually missed.
+  // Used by the conversation list so a "due" countdown does not add
+  // a pill to every row; the countdown still shows in the open
+  // conversation header, which does not pass this prop.
+  missedOnly: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const REFRESH_INTERVAL = 60000;
@@ -100,7 +108,7 @@ onUnmounted(() => {
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <div
-    v-if="hasSlaThreshold"
+    v-if="hasSlaThreshold && (!missedOnly || isSlaMissed)"
     class="relative flex items-center cursor-pointer min-w-fit group"
     :class="groupClass"
   >

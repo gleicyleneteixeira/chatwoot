@@ -213,7 +213,13 @@ watch(
         :style="badgeStyles"
         class="absolute z-20 flex items-center justify-center rounded-full bg-n-solid-1 border border-transparent flex-shrink-0"
       >
-        <ChannelIcon :inbox="inbox" class="w-full h-full text-n-slate-11" />
+        <!-- Selo do canal na cor da marca (WhatsApp verde, TikTok, etc.);
+          canais sem variante de marca usam o glifo monocromático cinza. -->
+        <ChannelIcon
+          :inbox="inbox"
+          use-brand-icon
+          class="w-full h-full text-n-slate-11"
+        />
       </div>
     </slot>
 

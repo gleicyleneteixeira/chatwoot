@@ -73,7 +73,12 @@ class Sla::EvaluateAppliedSlaService
   end
 
   def already_missed?(type, meta)
-    SlaEvent.exists?(applied_sla: applied_sla, event_type: type, meta: meta)
+    # A miss only dedupes inside the current SLA episode: after a reopen
+    # starts a new cycle, the same type may miss again and must be
+    # recorded again instead of being hidden by the previous episode.
+    scope = SlaEvent.where(applied_sla: applied_sla, event_type: type, meta: meta)
+    scope = scope.where('created_at >= ?', applied_sla.cycle_started_at) if applied_sla.cycle_started_at.present?
+    scope.exists?
   end
 
   def last_incoming_message_id

@@ -9,6 +9,7 @@
 #  account_id      :bigint           not null
 #  conversation_id :bigint           not null
 #  sla_policy_id   :bigint           not null
+#  cycle_started_at :datetime
 #
 # Indexes
 #
@@ -26,6 +27,7 @@ class AppliedSla < ApplicationRecord
 
   validates :account_id, uniqueness: { scope: %i[sla_policy_id conversation_id] }
   before_validation :ensure_account_id
+  before_validation :ensure_cycle_started_at, on: :create
 
   enum sla_status: { active: 0, hit: 1, missed: 2, active_with_misses: 3 }
 
@@ -79,7 +81,7 @@ class AppliedSla < ApplicationRecord
     return nil if sla_policy.first_response_time_threshold.blank?
 
     calculate_due_at(
-      conversation.created_at,
+      sla_cycle_start,
       sla_policy.first_response_time_threshold,
       working_hours_by_day_cache: working_hours_by_day_cache
     )
@@ -100,10 +102,17 @@ class AppliedSla < ApplicationRecord
     return nil if sla_policy.resolution_time_threshold.blank?
 
     calculate_due_at(
-      conversation.created_at,
+      sla_cycle_start,
       sla_policy.resolution_time_threshold,
       working_hours_by_day_cache: working_hours_by_day_cache
     )
+  end
+
+  # Start of the current SLA episode: the reopen time for a conversation
+  # that was resolved and reopened, the creation time for a first episode
+  # (and for rows created before cycle_started_at existed).
+  def sla_cycle_start
+    cycle_started_at || conversation.created_at
   end
 
   def calculate_due_at(start_time, threshold_seconds, working_hours_by_day_cache: nil)
@@ -131,5 +140,9 @@ class AppliedSla < ApplicationRecord
 
   def ensure_account_id
     self.account_id ||= sla_policy&.account_id
+  end
+
+  def ensure_cycle_started_at
+    self.cycle_started_at ||= conversation&.created_at
   end
 end

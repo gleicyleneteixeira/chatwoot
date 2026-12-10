@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { getInboxIconByType } from 'dashboard/helper/inbox';
+import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 
 const props = defineProps({
   deal: {
@@ -72,14 +72,10 @@ const copyFieldValue = async field => {
   }
 };
 
-// O balão da conversa mostra o ícone do canal (WhatsApp, e-mail,
-// Instagram, TikTok...), igual à lista de conversas; sem canal, o balão
-// genérico de antes.
-const conversationIcon = computed(() => {
-  const conversation = props.deal.conversation;
-  if (!conversation?.channel_type) return 'i-lucide-message-circle';
-  return getInboxIconByType(conversation.channel_type, conversation.medium);
-});
+// O balão da conversa mostra o ícone do canal na cor da marca (WhatsApp
+// verde, TikTok, etc.), igual à lista de conversas; sem canal, o balão
+// genérico de antes. ChannelIcon lê channel_type/medium da conversa.
+const channelInbox = computed(() => props.deal.conversation ?? null);
 
 const statusBadgeClass = computed(() => {
   if (props.deal.status === 'won') return 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200';
@@ -266,6 +262,38 @@ const scoreLabel = computed(() => {
   if (scoreCategory.value === 'warm') return t('KANBAN.LEAD_SCORING_CATEGORY_WARM');
   return t('KANBAN.LEAD_SCORING_CATEGORY_COLD');
 });
+
+// Avatar de iniciais, estilo Krayin: sem foto do contato (decisão da
+// usuária, para não sobrecarregar o servidor), só as iniciais do nome.
+// A cor é sorteada da lista de tons suaves pelo nome, sempre a mesma
+// para o mesmo contato.
+const avatarInitials = computed(() => {
+  const name = (props.deal.contact?.name || props.deal.name || '?').trim();
+  const parts = name.split(/\s+/).filter(Boolean);
+  const first = parts[0]?.[0] || '?';
+  const second = parts.length > 1 ? parts[parts.length - 1][0] : '';
+  return (first + second).toUpperCase();
+});
+
+const avatarColorClass = computed(() => {
+  const palette = [
+    'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200',
+    'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200',
+    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200',
+    'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200',
+    'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200',
+    'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200',
+  ];
+  const name = props.deal.contact?.name || props.deal.name || '';
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash += name.charCodeAt(i);
+  return palette[hash % palette.length];
+});
+
+// Segunda linha do card: empresa (PJ) ou nome do contato.
+const secondLine = computed(
+  () => props.deal.company_name || props.deal.contact?.name || ''
+);
 </script>
 
 <template>
@@ -273,8 +301,31 @@ const scoreLabel = computed(() => {
     class="cursor-pointer rounded-lg bg-white p-3 shadow-sm hover:border-woot-500 dark:bg-slate-800"
     :class="cardBorderClass"
   >
-    <div class="flex items-start justify-between gap-2">
-      <span class="text-sm font-medium text-slate-900 dark:text-slate-100">{{ deal.name }}</span>
+    <div class="flex items-start gap-2.5">
+      <span
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+        :class="avatarColorClass"
+      >
+        {{ avatarInitials }}
+      </span>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start justify-between gap-2">
+          <span class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+            {{ deal.name }}
+          </span>
+          <span
+            v-if="stalledDays >= 3"
+            class="i-lucide-triangle-alert shrink-0 text-base text-red-500"
+            :title="t('KANBAN.STALLED_DAYS', { count: stalledDays })"
+          />
+        </div>
+        <p
+          v-if="secondLine"
+          class="truncate text-xs text-slate-500 dark:text-slate-400"
+        >
+          {{ secondLine }}
+        </p>
+      </div>
       <span
         v-if="deal.status !== 'open'"
         class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
@@ -283,18 +334,20 @@ const scoreLabel = computed(() => {
         {{ statusLabel }}
       </span>
     </div>
-    <div v-if="stalledDays >= 3" class="mt-2">
+    <div class="mt-2.5 flex flex-wrap gap-1">
       <span
-        class="rounded-full px-2 py-0.5 text-xs font-medium"
-        :class="stalledClass"
+        v-if="isVisible('amount') && deal.amount_in_cents > 0"
+        class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/60 dark:text-green-200"
       >
-        {{ t('KANBAN.STALLED_DAYS', { count: stalledDays }) }}
+        {{ formattedAmount }}
       </span>
-    </div>
-    <div
-      v-if="(deal.score || 0) > 0 || deal.contact_type === 'company'"
-      class="mt-2 flex flex-wrap gap-1"
-    >
+      <span
+        v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
+        class="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+      >
+        <span class="font-bold" :class="priorityClass">{{ priorityMarks }}</span>
+        {{ priorityLabel }}
+      </span>
       <span
         v-if="(deal.score || 0) > 0"
         class="rounded-full px-2 py-0.5 text-xs font-medium"
@@ -316,6 +369,13 @@ const scoreLabel = computed(() => {
       >
         {{ t('KANBAN.PRODUCT_COUNT', { COUNT: deal.products.length }) }}
       </span>
+      <span
+        v-if="stalledDays >= 3"
+        class="rounded-full px-2 py-0.5 text-xs font-medium"
+        :class="stalledClass"
+      >
+        {{ t('KANBAN.STALLED_DAYS', { count: stalledDays }) }}
+      </span>
     </div>
     <div v-if="deal.expected_close_at && deal.status === 'open'" class="mt-2">
       <span
@@ -329,24 +389,6 @@ const scoreLabel = computed(() => {
         class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
       >
         {{ t('KANBAN.CLOSE_DATE', { date: closeDateFull }) }}
-      </span>
-    </div>
-    <div
-      v-if="(isVisible('priority') && deal.priority_level && deal.priority_level !== 'none') || (isVisible('amount') && deal.amount_in_cents > 0)"
-      class="mt-2 flex items-center justify-between gap-2"
-    >
-      <span
-        v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
-        class="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
-      >
-        <span class="font-bold" :class="priorityClass">{{ priorityMarks }}</span>
-        {{ priorityLabel }}
-      </span>
-      <span
-        v-if="isVisible('amount') && deal.amount_in_cents > 0"
-        class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/60 dark:text-green-200"
-      >
-        {{ formattedAmount }}
       </span>
     </div>
     <div v-if="isVisible('next_task') && taskDueState !== 'none'" class="mt-2">
@@ -408,7 +450,13 @@ const scoreLabel = computed(() => {
         :title="t('KANBAN.CONVERSATION')"
         @click.stop
       >
-        <span :class="conversationIcon" class="text-base" />
+        <ChannelIcon
+          v-if="channelInbox?.channel_type"
+          :inbox="channelInbox"
+          use-brand-icon
+          class="size-4 shrink-0"
+        />
+        <span v-else class="i-lucide-message-circle text-base" />
       </router-link>
       <span
         v-if="isVisible('assignee') && deal.assignee"

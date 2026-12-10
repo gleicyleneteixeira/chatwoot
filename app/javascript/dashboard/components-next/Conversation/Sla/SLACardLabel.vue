@@ -10,6 +10,13 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  // When true, the pill only shows when the SLA is actually missed.
+  // Used by the expanded conversation list so a "due" countdown does
+  // not add a pill to every row.
+  missedOnly: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const REFRESH_INTERVAL = 60000;
@@ -66,7 +73,7 @@ defineExpose({
 
 <template>
   <div
-    v-if="hasSlaThreshold"
+    v-if="hasSlaThreshold && (!missedOnly || isSlaMissed)"
     v-bind="$attrs"
     class="relative flex items-center cursor-pointer min-w-fit group"
   >
