@@ -26,12 +26,21 @@ const isSendingTap = ref(false);
 const code = ref('');
 const puzzleSrc = ref('');
 const puzzleLoadError = ref(false);
+const actionLog = ref([]);
 const dragging = ref(false);
 const dragStart = ref(null);
 const dragMarker = ref({ x: 0, y: 0 });
 
 let pollTimer = null;
 let puzzleObjectUrl = null;
+
+// Registro visível do que foi tentado no login: sem ele, enviar o
+// código e não acontecer nada parece que o botão está quebrado.
+const logAction = text => {
+  const time = new Date().toLocaleTimeString('pt-BR');
+  actionLog.value = [...actionLog.value.slice(-5), { time, text }];
+  return time;
+};
 
 const state = computed(() => loginState.value?.state || '');
 const username = computed(() => loginState.value?.username || '');
@@ -66,12 +75,14 @@ const loadPuzzleImage = async () => {
     );
     if (!blob || blob.size === 0) {
       puzzleLoadError.value = true;
+      logAction(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_PUZZLE_ERROR'));
       return;
     }
     puzzleObjectUrl = URL.createObjectURL(blob);
     puzzleSrc.value = puzzleObjectUrl;
   } catch (error) {
     puzzleLoadError.value = true;
+    logAction(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_PUZZLE_ERROR'));
   }
 };
 
@@ -123,6 +134,7 @@ const requestQr = async () => {
       useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.QR_ERROR'));
       return;
     }
+    logAction(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_QR_REQUESTED'));
     await fetchState();
   } finally {
     isRequestingQr.value = false;
@@ -133,16 +145,27 @@ const submitCode = async () => {
   if (!code.value.trim()) return;
   isSendingCode.value = true;
   try {
-    const ok = await store.dispatch('inboxes/submitTiktokLiteLoginCode', {
+    const result = await store.dispatch('inboxes/submitTiktokLiteLoginCode', {
       inboxId: props.inboxId,
       code: code.value.trim(),
     });
-    if (!ok) {
+    if (!result?.ok) {
+      logAction(
+        t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_CODE_FAILED', {
+          error: result?.error || t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_ERROR'),
+        })
+      );
       useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_ERROR'));
       return;
     }
+    logAction(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_CODE_SENT'));
     code.value = '';
     await fetchState();
+    logAction(
+      t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_CODE_STATE', {
+        state: loginState.value?.state || '',
+      })
+    );
   } finally {
     isSendingCode.value = false;
   }
@@ -161,6 +184,9 @@ const sendEmailCode = async () => {
       useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.TAP_ERROR'));
       return;
     }
+    logAction(
+      t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_EMAIL_CODE_REQUESTED')
+    );
     await fetchState();
   } finally {
     isSendingTap.value = false;
@@ -343,6 +369,18 @@ onBeforeUnmount(() => {
         :label="$t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.CODE_BUTTON')"
         @click="submitCode()"
       />
+    </div>
+
+    <div
+      v-if="actionLog.length"
+      class="flex flex-col items-start gap-1 w-full max-w-md px-3 py-2 text-sm border rounded-xl bg-n-slate-2 border-n-slate-6 text-n-slate-11"
+    >
+      <p class="font-medium text-n-slate-12">
+        {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_TITLE') }}
+      </p>
+      <p v-for="entry in actionLog" :key="entry.time + entry.text">
+        {{ entry.time }} — {{ entry.text }}
+      </p>
     </div>
 
     <!-- O quebra-cabeça só aparece quando a imagem carrega de verdade:

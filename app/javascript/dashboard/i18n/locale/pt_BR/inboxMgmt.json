@@ -130,6 +130,13 @@
           "BRIDGE_ERROR": "Não foi possível falar com a ponte do TikTok. Confira se a ponte está no ar e tente de novo.",
           "QR_ERROR": "Não foi possível pegar o QR code. Tente de novo.",
           "CODE_ERROR": "Não foi possível enviar o código. Tente de novo.",
+          "LOG_TITLE": "Registro",
+          "LOG_QR_REQUESTED": "QR code pedido",
+          "LOG_EMAIL_CODE_REQUESTED": "Código por email pedido",
+          "LOG_CODE_SENT": "Código enviado — aguardando o TikTok…",
+          "LOG_CODE_FAILED": "Falha ao enviar o código: {error}",
+          "LOG_CODE_STATE": "TikTok respondeu: {state}",
+          "LOG_PUZZLE_ERROR": "A imagem da verificação não carregou",
           "TAP_ERROR": "Não foi possível enviar a verificação. Tente de novo.",
           "STATUS_LINK_FALLBACK": "Abrir a página de status da ponte"
         }

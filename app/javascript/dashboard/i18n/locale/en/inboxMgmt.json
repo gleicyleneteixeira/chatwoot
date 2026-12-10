@@ -133,6 +133,13 @@
           "BRIDGE_ERROR": "Could not reach the TikTok bridge. Check that the bridge is running and try again.",
           "QR_ERROR": "Could not get the QR code. Try again.",
           "CODE_ERROR": "Could not send the code. Try again.",
+          "LOG_TITLE": "Log",
+          "LOG_QR_REQUESTED": "QR code requested",
+          "LOG_EMAIL_CODE_REQUESTED": "Email code requested",
+          "LOG_CODE_SENT": "Code sent — waiting for TikTok…",
+          "LOG_CODE_FAILED": "Could not send the code: {error}",
+          "LOG_CODE_STATE": "TikTok replied: {state}",
+          "LOG_PUZZLE_ERROR": "The verification image did not load",
           "TAP_ERROR": "Could not send the verification. Try again.",
           "STATUS_LINK_FALLBACK": "Open the bridge status page instead"
         }

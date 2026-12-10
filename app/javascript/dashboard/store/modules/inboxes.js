@@ -382,7 +382,7 @@ export const actions = {
       inboxId,
       code
     );
-    return response.data.ok;
+    return response.data;
   },
   submitTiktokLiteLoginTap: async (_, { inboxId, tap }) => {
     const response = await InboxesAPI.submitTiktokLiteLoginTap(inboxId, tap);

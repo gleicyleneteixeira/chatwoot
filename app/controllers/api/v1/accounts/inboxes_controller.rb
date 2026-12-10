@@ -162,7 +162,8 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   def tiktok_lite_login_code
     return head :not_found unless @inbox.tiktok_lite?
 
-    render json: { ok: TiktokLite::BridgeLoginService.new(@inbox).submit_code(params[:code]) }
+    result = TiktokLite::BridgeLoginService.new(@inbox).submit_code(params[:code])
+    render json: { ok: result[:ok], error: result[:error] }
   end
 
   def tiktok_lite_login_tap

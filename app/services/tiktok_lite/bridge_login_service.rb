@@ -33,12 +33,17 @@ class TiktokLite::BridgeLoginService
     false
   end
 
+  # Devolve { ok: true } ou { ok: false, error: "mensagem da ponte" } para
+  # o painel mostrar por que o código não foi aceito, em vez de só
+  # sumir sem dizer nada.
   def submit_code(code)
     response = post(CODE_PATH, { code: code.to_s })
-    response.is_a?(Net::HTTPSuccess)
+    return { ok: true } if response.is_a?(Net::HTTPSuccess)
+
+    { ok: false, error: bridge_error_message(response) }
   rescue StandardError => e
     log_failure('code submit', e)
-    false
+    { ok: false, error: e.message }
   end
 
   def submit_tap(x:, y:, x2:, y2:)
@@ -102,6 +107,16 @@ class TiktokLite::BridgeLoginService
     )
     request.body = body.to_json
     http_for(uri).request(request)
+  end
+
+  def bridge_error_message(response)
+    return 'ponte do TikTok sem resposta' if response.nil?
+
+    body = JSON.parse(response.body.to_s) rescue {}
+    error = body['error'].presence || body['message'].presence
+    return error if error
+
+    "ponte respondeu #{response.code}"
   end
 
   def log_failure(action, error)
