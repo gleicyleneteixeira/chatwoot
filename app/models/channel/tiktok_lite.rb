@@ -10,6 +10,13 @@
 class Channel::TiktokLite < Channel::Api
   self.table_name = 'channel_api'
 
+  # Sem isso o polimorfismo grava a caixa como Channel::Api, porque o
+  # polymorphic_name padrão da subclasse STI é a classe base. Com isso
+  # as caixas Lite novas passam a gravar Channel::TiktokLite no inbox.
+  def self.polymorphic_name
+    'Channel::TiktokLite'
+  end
+
   def name
     'Tiktok Lite'
   end

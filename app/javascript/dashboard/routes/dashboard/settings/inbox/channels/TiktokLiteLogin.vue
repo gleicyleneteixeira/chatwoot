@@ -254,7 +254,7 @@ onBeforeUnmount(stopPolling);
       />
     </div>
 
-    <div v-else-if="!bridgeError" class="flex flex-col items-start gap-3">
+    <div v-else class="flex flex-col items-start gap-3">
       <p class="text-sm text-n-slate-11">
         {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.WAITING') }}
       </p>

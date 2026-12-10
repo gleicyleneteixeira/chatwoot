@@ -150,7 +150,10 @@ export default {
       return this.channelType === INBOX_TYPES.TIKTOK;
     },
     isATiktokLiteChannel() {
-      return this.channelType === INBOX_TYPES.TIKTOK_LITE;
+      return (
+        this.channelType === INBOX_TYPES.TIKTOK_LITE ||
+        this.inbox?.tiktok_lite === true
+      );
     },
   },
   methods: {

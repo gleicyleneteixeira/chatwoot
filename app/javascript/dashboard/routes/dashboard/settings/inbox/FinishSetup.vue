@@ -29,7 +29,9 @@ const currentInbox = computed(() =>
 // na aba Configuração das configurações da caixa: o "Leva-me lá" leva
 // direto para lá. Para os outros canais continua indo para a caixa.
 const isTiktokLiteInbox = computed(
-  () => currentInbox.value?.channel_type === INBOX_TYPES.TIKTOK_LITE
+  () =>
+    currentInbox.value?.channel_type === INBOX_TYPES.TIKTOK_LITE ||
+    currentInbox.value?.tiktok_lite === true
 );
 
 const takeMeThereRoute = computed(() =>

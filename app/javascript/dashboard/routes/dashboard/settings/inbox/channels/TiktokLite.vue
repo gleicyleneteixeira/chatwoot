@@ -9,7 +9,6 @@ import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import router from '../../../../index';
 import PageHeader from '../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
-import TiktokLiteLogin from './TiktokLiteLogin.vue';
 import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
 
 const DEFAULT_BRIDGE_URL = 'https://tiktok-ponte.bigcreditos.com.br';
@@ -234,8 +233,6 @@ const goToAddAgents = () => {
           @click="retryRegistration()"
         />
       </div>
-
-      <TiktokLiteLogin :inbox-id="createdInbox.id" />
 
       <div class="flex-shrink-0 flex-grow-0">
         <label>

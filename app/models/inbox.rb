@@ -157,7 +157,14 @@ class Inbox < ApplicationRecord
   end
 
   def tiktok_lite?
-    channel_type == 'Channel::TiktokLite'
+    return true if channel_type == 'Channel::TiktokLite'
+
+    # O Lite reaproveita a tabela do Channel::Api, que não tem coluna
+    # `type`: o Rails grava a caixa como Channel::Api no polimorfismo
+    # (polymorphic_name da subclasse é a classe base). A caixa Lite é
+    # a que foi criada com bridge_url no additional_attributes.
+    channel_type == 'Channel::Api' &&
+      channel&.additional_attributes&.dig('bridge_url').present?
   end
 
   def email?

@@ -89,15 +89,19 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     return head :not_found unless @inbox.tiktok_lite?
 
     state = TiktokLite::BridgeLoginService.new(@inbox).login_state
-    return render json: { error: 'bridge_unreachable' } if state.blank?
+    return render json: { error: 'bridge_unreachable' } if state.blank? || !state.is_a?(Hash)
 
-    prompt = state['prompt'].to_h
-    profile = state['profile'].to_h
+    # O TikSocket pode devolver prompt/profile/qr fora do formato
+    # esperado (texto, lista ou nulo): sem essa guarda o .to_h/.dig
+    # quebra com 500 e o QR nunca aparece no Chatwoot.
+    prompt = state['prompt'].is_a?(Hash) ? state['prompt'] : {}
+    profile = state['profile'].is_a?(Hash) ? state['profile'] : {}
+    qr = state['qr'].is_a?(Hash) ? state['qr'] : {}
     render json: {
       state: state['state'],
       status: state['status'],
       username: profile['username'].presence || profile['nickname'],
-      qr_image: state.dig('qr', 'image'),
+      qr_image: qr['image'],
       prompt: {
         title: prompt['title'],
         lines: prompt['lines'] || [],
