@@ -22,9 +22,13 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  selectionMode: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-const emit = defineEmits(['open', 'toggle-select']);
+const emit = defineEmits(['open', 'toggle-select', 'long-press']);
 
 const { t } = useI18n();
 
@@ -92,6 +96,11 @@ const openIfClick = () => {
     Math.abs(start.x - lastPointer.value.x) +
     Math.abs(start.y - lastPointer.value.y);
   const heldMs = Date.now() - start.time;
+  // Segurar parado (toque longo) não abre: entra no modo de seleção.
+  if (moved <= 8 && heldMs > 600) {
+    emit('long-press', props.conversation);
+    return;
+  }
   if (moved <= 8 && heldMs <= 600) emit('open', props.conversation);
 };
 </script>
@@ -109,13 +118,17 @@ const openIfClick = () => {
   >
     <div class="flex items-start gap-2.5">
       <input
+        v-if="selectionMode"
         type="checkbox"
         :checked="selected"
         class="mt-2 h-4 w-4 shrink-0 cursor-pointer accent-violet-500"
         :aria-label="contactName"
         @click.stop="emit('toggle-select', conversation)"
       />
+      <!-- Sem foto não mostra nada: sem círculo e sem iniciais, como no
+        card do negócio. -->
       <Avatar
+        v-if="sender.thumbnail"
         :name="contactName"
         :src="sender.thumbnail"
         :size="40"
@@ -128,9 +141,17 @@ const openIfClick = () => {
           >
             {{ contactName }}
           </h4>
-          <span class="shrink-0 text-xs text-slate-400 dark:text-slate-500">
-            {{ lastActivityAt }}
-          </span>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <span
+              v-if="(conversation.unread_count || 0) > 0"
+              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-500 px-1.5 text-xs font-semibold text-white"
+            >
+              {{ conversation.unread_count }}
+            </span>
+            <span class="text-xs text-slate-400 dark:text-slate-500">
+              {{ lastActivityAt }}
+            </span>
+          </div>
         </div>
         <div
           v-if="inboxLabel"

@@ -10,10 +10,12 @@ import { useEmitter } from 'dashboard/composables/emitter';
 import { useBulkActions } from 'dashboard/composables/chatlist/useBulkActions';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import Draggable from 'vuedraggable';
+import { vOnClickOutside } from '@vueuse/components';
 import ConversationApi from 'dashboard/api/inbox/conversation';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ConversationKanbanCard from '../components/ConversationKanbanCard.vue';
+import ConversationQuickView from '../components/ConversationQuickView.vue';
 import BulkLabelActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkLabelActions.vue';
 import BulkUpdateActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkUpdateActions.vue';
 import BulkAgentActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkAgentActions.vue';
@@ -25,28 +27,29 @@ const router = useRouter();
 const { accountId } = useAccount();
 
 const STATUSES = ['open', 'pending', 'resolved'];
-// Cores diferentes das do print da usuária (azul/amarelo/verde): violeta
-// para Aberto, teal para Pendente e rosa para Resolvido, em tons pastéis
-// com borda forte no topo da coluna. Legível no modo escuro.
+// Cabeçalho da coluna em cor sólida e alto contraste nos dois modos:
+// claro pastel sólido com texto escuro, escuro sólido com texto branco.
+// Sem opacidade: no print da usuária o "Aberto" estava claro sobre
+// claro e quase não dava para ler.
 const columnStyle = {
   open: {
     column:
       'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900',
-    header: 'bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-200',
+    header: 'bg-violet-200 dark:bg-violet-800 text-violet-900 dark:text-white',
     bar: 'border-violet-500',
     badge: 'bg-violet-500 text-white',
   },
   pending: {
     column:
       'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
-    header: 'bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200',
+    header: 'bg-teal-200 dark:bg-teal-800 text-teal-900 dark:text-white',
     bar: 'border-teal-500',
     badge: 'bg-teal-500 text-white',
   },
   resolved: {
     column:
       'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
-    header: 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200',
+    header: 'bg-rose-200 dark:bg-rose-800 text-rose-900 dark:text-white',
     bar: 'border-rose-500',
     badge: 'bg-rose-500 text-white',
   },
@@ -70,6 +73,11 @@ const loadingMoreByStatus = ref({
 });
 const showSearch = ref(false);
 const searchInput = ref(null);
+const showInboxMenu = ref(false);
+// Sem quadradinho no card até segurar: o modo de seleção só entra
+// com o toque longo no card.
+const selectionMode = ref(false);
+const quickViewConversation = ref(null);
 
 const inboxes = useMapGetter('inboxes/getInboxes');
 const accountLabels = useMapGetter('labels/getLabels');
@@ -80,6 +88,7 @@ const {
   deSelectConversation,
   isConversationSelected,
   resetBulkActions,
+  selectAllConversations,
   onAssignAgent,
   onAssignLabels,
   onRemoveLabels,
@@ -103,6 +112,20 @@ const lastUpdatedLabel = computed(() =>
 );
 
 const inboxById = id => (inboxes.value || []).find(inbox => inbox.id === id);
+
+const inboxFilterLabel = computed(() => {
+  if (!inboxFilter.value) return t('KANBAN.CONVERSATION_KANBAN_ALL');
+  return (
+    inboxById(Number(inboxFilter.value))?.name ||
+    t('KANBAN.CONVERSATION_KANBAN_ALL')
+  );
+});
+
+const onSelectInbox = id => {
+  inboxFilter.value = id;
+  showInboxMenu.value = false;
+  loadBoard();
+};
 
 const matchesSearch = conversation => {
   const query = searchQuery.value.trim().toLowerCase();
@@ -311,17 +334,66 @@ onMounted(async () => {
 onUnmounted(() => {
   unsubscribeStore();
   resetBulkActions();
+  selectionMode.value = false;
   if (openReloadTimer) clearTimeout(openReloadTimer);
 });
 
 const onRefresh = () => loadBoard();
 
 const onToggleSelect = conversation => {
-  if (isConversationSelected(conversation.id)) {
+  const wasSelected = isConversationSelected(conversation.id);
+  const countBefore = selectedConversations.value.length;
+  if (wasSelected) {
     deSelectConversation(conversation.id, conversation.inbox_id);
   } else {
     selectConversation(conversation.id, conversation.inbox_id);
   }
+  // Saiu a última: volta a esconder os quadradinhos.
+  if (wasSelected && countBefore <= 1) selectionMode.value = false;
+};
+
+const onClearSelection = () => {
+  resetBulkActions();
+  selectionMode.value = false;
+};
+
+// Todas as conversas carregadas no quadro, respeitando busca e
+// filtro de caixa atuais.
+const onSelectAll = () => {
+  const all = STATUSES.flatMap(status => displayedConversations(status));
+  if (all.length === 0) return;
+  selectAllConversations(true, all);
+  selectionMode.value = true;
+};
+
+// No modo de seleção o toque alterna a seleção em vez de abrir;
+// fora dele, abre a tela suspensa sem sair do quadro.
+const onCardOpen = conversation => {
+  if (selectionMode.value) {
+    onToggleSelect(conversation);
+    return;
+  }
+  quickViewConversation.value = conversation;
+};
+
+const onCardLongPress = conversation => {
+  selectionMode.value = true;
+  if (!isConversationSelected(conversation.id)) {
+    selectConversation(conversation.id, conversation.inbox_id);
+  }
+};
+
+const onCloseQuickView = () => {
+  quickViewConversation.value = null;
+  // Recarrega para a bolinha de não lidas sumir (a conversa foi
+  // marcada como lida ao abrir a tela suspensa) e para o quadro
+  // refletir respostas e mudanças de status.
+  loadBoard();
+};
+
+const onQuickViewOpenFull = conversation => {
+  quickViewConversation.value = null;
+  onOpenConversation(conversation);
 };
 
 const onOpenConversation = conversation => {
@@ -367,7 +439,7 @@ const onBulkAssignTeam = team =>
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-4 overflow-hidden p-4">
+  <div class="flex h-full flex-col gap-3 overflow-hidden p-4">
     <div class="flex flex-wrap items-center gap-2">
       <h1 class="mr-1 text-xl font-semibold text-slate-900 dark:text-white">
         {{ t('KANBAN.CONVERSATION_KANBAN') }}
@@ -377,20 +449,55 @@ const onBulkAssignTeam = team =>
       >
         {{ totalCount }}
       </span>
-      <select
-        v-model="inboxFilter"
-        class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-        @change="loadBoard"
+      <div
+        class="relative"
+        v-on-click-outside="() => (showInboxMenu = false)"
+        @keydown.esc="showInboxMenu = false"
       >
-        <option value="">{{ t('KANBAN.CONVERSATION_KANBAN_ALL_INBOXES') }}</option>
-        <option
-          v-for="inbox in inboxes"
-          :key="inbox.id"
-          :value="inbox.id"
+        <button
+          type="button"
+          :title="t('KANBAN.CONVERSATION_KANBAN_ALL_INBOXES')"
+          class="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          @click="showInboxMenu = !showInboxMenu"
         >
-          {{ inbox.name }}
-        </option>
-      </select>
+          <span class="max-w-40 truncate">{{ inboxFilterLabel }}</span>
+          <span
+            class="i-lucide-chevron-down size-4 shrink-0 transition-transform"
+            :class="showInboxMenu ? 'rotate-180' : ''"
+          />
+        </button>
+        <ul
+          v-if="showInboxMenu"
+          class="absolute left-0 z-20 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+        >
+          <li>
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="onSelectInbox('')"
+            >
+              {{ t('KANBAN.CONVERSATION_KANBAN_ALL_INBOXES') }}
+              <span
+                v-if="!inboxFilter"
+                class="i-lucide-check size-4 shrink-0 text-violet-500"
+              />
+            </button>
+          </li>
+          <li v-for="inbox in inboxes" :key="inbox.id">
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="onSelectInbox(inbox.id)"
+            >
+              <span class="truncate">{{ inbox.name }}</span>
+              <span
+                v-if="Number(inboxFilter) === inbox.id"
+                class="i-lucide-check size-4 shrink-0 text-violet-500"
+              />
+            </button>
+          </li>
+        </ul>
+      </div>
       <button
         v-if="!showSearch"
         type="button"
@@ -436,9 +543,9 @@ const onBulkAssignTeam = team =>
 
     <div
       v-if="selectedConversations.length > 0"
-      class="flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 dark:border-violet-800 dark:bg-violet-950/40"
+      class="flex flex-wrap items-center gap-2 rounded-xl border border-violet-300 bg-violet-100 px-3 py-2 text-violet-900 dark:border-violet-600 dark:bg-violet-900 dark:text-white"
     >
-      <span class="text-sm font-medium text-violet-800 dark:text-violet-200">
+      <span class="text-sm font-medium">
         {{
           t('KANBAN.CONVERSATION_KANBAN_SELECTED', {
             count: selectedConversations.length,
@@ -447,8 +554,15 @@ const onBulkAssignTeam = team =>
       </span>
       <button
         type="button"
-        class="text-sm font-medium text-violet-600 underline dark:text-violet-300"
-        @click="resetBulkActions"
+        class="text-sm font-medium text-violet-700 underline dark:text-violet-200"
+        @click="onSelectAll"
+      >
+        {{ t('KANBAN.CONVERSATION_KANBAN_SELECT_ALL') }}
+      </button>
+      <button
+        type="button"
+        class="text-sm font-medium text-violet-700 underline dark:text-violet-200"
+        @click="onClearSelection"
       >
         {{ t('KANBAN.CONVERSATION_KANBAN_CLEAR_SELECTION') }}
       </button>
@@ -518,7 +632,9 @@ const onBulkAssignTeam = team =>
               :inbox="inboxById(conversation.inbox_id)"
               :account-labels="accountLabels"
               :selected="isConversationSelected(conversation.id)"
-              @open="onOpenConversation"
+              :selection-mode="selectionMode"
+              @open="onCardOpen"
+              @long-press="onCardLongPress"
               @toggle-select="onToggleSelect"
             />
           </template>
@@ -538,5 +654,13 @@ const onBulkAssignTeam = team =>
         </p>
       </section>
     </div>
+    <ConversationQuickView
+      v-if="quickViewConversation"
+      :conversation="quickViewConversation"
+      :inbox="inboxById(quickViewConversation.inbox_id)"
+      @close="onCloseQuickView"
+      @board-updated="loadBoard"
+      @open-full="onQuickViewOpenFull"
+    />
   </div>
 </template>
