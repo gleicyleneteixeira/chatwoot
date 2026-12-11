@@ -64,6 +64,7 @@ const form = ref({
 });
 const contactQuery = ref('');
 const selectedContactName = ref('');
+const selectedContact = ref(null);
 const contactResults = ref([]);
 const showContactResults = ref(false);
 const isSaving = ref(false);
@@ -98,6 +99,55 @@ const products = computed(() =>
   store.getters['kanban/getProducts'].filter(product => product.active)
 );
 
+// Nomes dos atributos do contato, como aparecem nas configurações de
+// atributos (sem definição, mostra a chave do atributo).
+const contactAttributeDefinitions = computed(
+  () => store.getters['attributes/getContactAttributes']
+);
+
+// Atributos preenchidos do contato escolhido, com o nome de exibição.
+const filledContactAttributes = computed(() => {
+  const customAttributes = selectedContact.value?.custom_attributes || {};
+  return Object.entries(customAttributes)
+    .filter(
+      ([, value]) => value !== '' && value !== null && value !== undefined
+    )
+    .map(([key, value]) => {
+      const definition = contactAttributeDefinitions.value.find(
+        item => item.attributeKey === key
+      );
+      return {
+        key,
+        label: definition?.attributeDisplayName || key,
+        value: Array.isArray(value) ? value.join(', ') : value,
+      };
+    });
+});
+
+// Sem telefone e sem atributo preenchido, a seção nem aparece.
+const hasContactDetails = computed(
+  () =>
+    !!selectedContact.value?.phone_number ||
+    filledContactAttributes.value.length > 0
+);
+
+// Clicar no ícone copia o valor (telefone ou atributo) para a área de
+// transferência; o ícone vira um ✓ por 1,5s para confirmar.
+const copiedContactKey = ref(null);
+
+const copyContactValue = async (key, value) => {
+  if (!value || !navigator?.clipboard) return;
+  try {
+    await navigator.clipboard.writeText(String(value));
+    copiedContactKey.value = key;
+    setTimeout(() => {
+      if (copiedContactKey.value === key) copiedContactKey.value = null;
+    }, 1500);
+  } catch {
+    // Sem acesso à área de transferência; o valor continua visível.
+  }
+};
+
 const formatPrice = cents => {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -121,11 +171,15 @@ onMounted(async () => {
       // Ignore error; products are optional
     }
   }
+  if (contactAttributeDefinitions.value.length === 0) {
+    store.dispatch('attributes/get');
+  }
   if (props.prefilledContactId && !contactQuery.value) {
     try {
       const response = await ContactAPI.show(props.prefilledContactId);
       const contact = response.data.payload;
       if (contact?.name) {
+        selectedContact.value = contact;
         contactQuery.value = contact.name;
         selectedContactName.value = contact.name;
         fillNameFromContact(contact.name);
@@ -153,6 +207,7 @@ const searchContacts = debounce(async query => {
 watch(contactQuery, value => {
   if (value && value !== selectedContactName.value) {
     form.value.contact_id = null;
+    selectedContact.value = null;
     searchContacts(value);
   }
 });
@@ -170,6 +225,7 @@ const fillNameFromContact = contactName => {
 const selectContact = contact => {
   fillNameFromContact(contact.name);
   form.value.contact_id = contact.id;
+  selectedContact.value = contact;
   contactQuery.value = contact.name;
   selectedContactName.value = contact.name;
   contactResults.value = [];
@@ -284,6 +340,86 @@ const save = async () => {
             <span class="text-xs text-slate-500 dark:text-slate-400">{{ contact.email }}</span>
           </li>
         </ul>
+      </div>
+      <div
+        v-if="hasContactDetails"
+        class="flex flex-col gap-2 border-t border-slate-200 pt-4 dark:border-slate-700"
+      >
+        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          {{ t('KANBAN.CONTACT') }}
+        </h3>
+        <dl class="flex flex-col gap-1.5">
+          <div
+            v-if="selectedContact.phone_number"
+            class="flex items-baseline gap-2 text-sm"
+          >
+            <dt
+              class="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400"
+            >
+              {{ t('KANBAN.CONTACT_PHONE') }}
+            </dt>
+            <dd
+              class="min-w-0 break-words text-slate-800 dark:text-slate-100"
+            >
+              {{ selectedContact.phone_number }}
+            </dd>
+            <button
+              type="button"
+              class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+              :title="
+                copiedContactKey === 'phone'
+                  ? t('KANBAN.COPIED')
+                  : t('KANBAN.COPY_VALUE')
+              "
+              @click="
+                copyContactValue('phone', selectedContact.phone_number)
+              "
+            >
+              <span
+                :class="
+                  copiedContactKey === 'phone'
+                    ? 'i-lucide-check'
+                    : 'i-lucide-copy'
+                "
+              />
+            </button>
+          </div>
+          <div
+            v-for="attribute in filledContactAttributes"
+            :key="attribute.key"
+            class="flex items-baseline gap-2 text-sm"
+          >
+            <dt
+              class="w-24 shrink-0 truncate text-xs text-slate-500 dark:text-slate-400"
+              :title="attribute.label"
+            >
+              {{ attribute.label }}
+            </dt>
+            <dd
+              class="min-w-0 break-words text-slate-800 dark:text-slate-100"
+            >
+              {{ attribute.value }}
+            </dd>
+            <button
+              type="button"
+              class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+              :title="
+                copiedContactKey === attribute.key
+                  ? t('KANBAN.COPIED')
+                  : t('KANBAN.COPY_VALUE')
+              "
+              @click="copyContactValue(attribute.key, attribute.value)"
+            >
+              <span
+                :class="
+                  copiedContactKey === attribute.key
+                    ? 'i-lucide-check'
+                    : 'i-lucide-copy'
+                "
+              />
+            </button>
+          </div>
+        </dl>
       </div>
       <div class="grid grid-cols-2 gap-4">
         <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">

@@ -263,33 +263,6 @@ const scoreLabel = computed(() => {
   return t('KANBAN.LEAD_SCORING_CATEGORY_COLD');
 });
 
-// Avatar de iniciais, estilo Krayin: sem foto do contato (decisão da
-// usuária, para não sobrecarregar o servidor), só as iniciais do nome.
-// A cor é sorteada da lista de tons suaves pelo nome, sempre a mesma
-// para o mesmo contato.
-const avatarInitials = computed(() => {
-  const name = (props.deal.contact?.name || props.deal.name || '?').trim();
-  const parts = name.split(/\s+/).filter(Boolean);
-  const first = parts[0]?.[0] || '?';
-  const second = parts.length > 1 ? parts[parts.length - 1][0] : '';
-  return (first + second).toUpperCase();
-});
-
-const avatarColorClass = computed(() => {
-  const palette = [
-    'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200',
-    'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200',
-    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200',
-    'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200',
-    'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200',
-    'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200',
-  ];
-  const name = props.deal.contact?.name || props.deal.name || '';
-  let hash = 0;
-  for (let i = 0; i < name.length; i += 1) hash += name.charCodeAt(i);
-  return palette[hash % palette.length];
-});
-
 // Segunda linha do card: empresa (PJ) ou nome do contato.
 const secondLine = computed(
   () => props.deal.company_name || props.deal.contact?.name || ''
@@ -302,12 +275,6 @@ const secondLine = computed(
     :class="cardBorderClass"
   >
     <div class="flex items-start gap-2.5">
-      <span
-        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-        :class="avatarColorClass"
-      >
-        {{ avatarInitials }}
-      </span>
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">
           <span class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">

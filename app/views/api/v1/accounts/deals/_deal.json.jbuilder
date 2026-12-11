@@ -39,6 +39,7 @@ if deal.contact.present?
     json.name deal.contact.name
     json.email deal.contact.email
     json.phone_number deal.contact.phone_number
+    json.custom_attributes deal.contact.custom_attributes
   end
 end
 if deal.conversation.present?

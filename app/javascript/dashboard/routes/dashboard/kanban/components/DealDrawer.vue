@@ -53,6 +53,55 @@ const pipelineName = computed(
   () =>
     store.getters['kanban/getPipelineById'](props.pipelineId)?.name || ''
 );
+
+// Nomes dos atributos do contato, como aparecem nas configurações de
+// atributos (sem definição, mostra a chave do atributo).
+const contactAttributeDefinitions = computed(
+  () => store.getters['attributes/getContactAttributes']
+);
+
+// Atributos preenchidos do contato do negócio, com o nome de exibição.
+const filledContactAttributes = computed(() => {
+  const customAttributes = deal.value?.contact?.custom_attributes || {};
+  return Object.entries(customAttributes)
+    .filter(
+      ([, value]) => value !== '' && value !== null && value !== undefined
+    )
+    .map(([key, value]) => {
+      const definition = contactAttributeDefinitions.value.find(
+        item => item.attributeKey === key
+      );
+      return {
+        key,
+        label: definition?.attributeDisplayName || key,
+        value: Array.isArray(value) ? value.join(', ') : value,
+      };
+    });
+});
+
+// Sem telefone e sem atributo preenchido, a seção nem aparece.
+const hasContactDetails = computed(
+  () =>
+    !!deal.value?.contact?.phone_number ||
+    filledContactAttributes.value.length > 0
+);
+
+// Clicar no ícone copia o valor (telefone ou atributo) para a área de
+// transferência; o ícone vira um ✓ por 1,5s para confirmar.
+const copiedContactKey = ref(null);
+
+const copyContactValue = async (key, value) => {
+  if (!value || !navigator?.clipboard) return;
+  try {
+    await navigator.clipboard.writeText(String(value));
+    copiedContactKey.value = key;
+    setTimeout(() => {
+      if (copiedContactKey.value === key) copiedContactKey.value = null;
+    }, 1500);
+  } catch {
+    // Sem acesso à área de transferência; o valor continua visível.
+  }
+};
 const stageOptionLabel = stage =>
   pipelineName.value ? `${pipelineName.value} – ${stage.name}` : stage.name;
 const events = computed(() =>
@@ -245,6 +294,9 @@ const initForm = currentDeal => {
 const loadDealData = () => {
   store.dispatch('kanban/getDealEvents', props.dealId);
   store.dispatch('kanban/getDealNotes', props.dealId);
+  if (store.getters['attributes/getContactAttributes'].length === 0) {
+    store.dispatch('attributes/get');
+  }
   if (store.getters['kanban/getProducts'].length === 0) {
     store.dispatch('kanban/getProducts').catch(() => {});
   }
@@ -333,6 +385,58 @@ const save = async () => {
   } finally {
     isSaving.value = false;
   }
+};
+
+// Ações rápidas no topo da gaveta: salvar (disco), ganho (flag),
+// perdido (X) e excluir (lixeira). O ganho grava na hora para não
+// perder a mudança de etapa; o perdido só prepara o status e rola até
+// o motivo da perda, que é escolhido antes de salvar.
+const confirmDeleteDealRef = ref(null);
+const lostReasonSectionRef = ref(null);
+
+const onMarkAsWon = async () => {
+  form.value.status = 'won';
+  lostReasonOption.value = '';
+  lostReasonOther.value = '';
+  await save();
+};
+
+const onMarkAsLost = () => {
+  form.value.status = 'lost';
+  nextTick(() =>
+    lostReasonSectionRef.value?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    })
+  );
+};
+
+const onRequestDeleteDeal = () => {
+  confirmDeleteDealRef.value?.open?.();
+};
+
+const onConfirmDeleteDeal = async () => {
+  try {
+    await store.dispatch('kanban/deleteDeal', props.dealId);
+    emit('close');
+  } catch (error) {
+    useAlert(t('KANBAN.API.ERROR'));
+  }
+};
+
+// Prioridade em ícones: a cor segue o card (alta vermelha, média
+// âmbar, baixa verde, sem prioridade cinza); o nível ativo fica
+// destacado e o clique só prepara a mudança — o disco grava.
+const priorityFlagClass = level => {
+  if (form.value.priority_level !== level)
+    return 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+  if (level === 'high')
+    return 'bg-red-100 text-red-600 dark:bg-red-900/60 dark:text-red-200';
+  if (level === 'medium')
+    return 'bg-amber-100 text-amber-600 dark:bg-amber-900/60 dark:text-amber-200';
+  if (level === 'low')
+    return 'bg-green-100 text-green-600 dark:bg-green-900/60 dark:text-green-200';
+  return 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300';
 };
 
 // Produtos vinculados: catálogo da conta (opcional), com soma opcional do
@@ -567,14 +671,55 @@ const deleteTask = async event => {
           </span>
         </p>
       </div>
-      <button
-        type="button"
-        class="shrink-0 rounded-lg px-2 py-1 text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-        :aria-label="t('KANBAN.CLOSE')"
-        @click="$emit('close')"
-      >
-        ×
-      </button>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          :disabled="isSaving"
+          class="flex h-8 w-8 items-center justify-center rounded-md bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
+          :title="t('KANBAN.SAVE')"
+          :aria-label="t('KANBAN.SAVE')"
+          @click="save"
+        >
+          <span class="i-lucide-save text-base" />
+        </button>
+        <button
+          v-if="deal.status === 'open'"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-md bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/60 dark:text-green-200"
+          :title="t('KANBAN.MARK_AS_WON')"
+          :aria-label="t('KANBAN.MARK_AS_WON')"
+          @click="onMarkAsWon"
+        >
+          <span class="i-lucide-flag text-base" />
+        </button>
+        <button
+          v-if="deal.status === 'open'"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-md bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/60 dark:text-red-200"
+          :title="t('KANBAN.MARK_AS_LOST')"
+          :aria-label="t('KANBAN.MARK_AS_LOST')"
+          @click="onMarkAsLost"
+        >
+          <span class="i-lucide-x text-base" />
+        </button>
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+          :title="t('KANBAN.DELETE')"
+          :aria-label="t('KANBAN.DELETE')"
+          @click="onRequestDeleteDeal"
+        >
+          <span class="i-lucide-trash-2 text-base" />
+        </button>
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          :aria-label="t('KANBAN.CLOSE')"
+          @click="$emit('close')"
+        >
+          <span class="i-lucide-x text-base" />
+        </button>
+      </div>
     </div>
 
     <div class="flex-1 overflow-y-auto px-4 py-4">
@@ -583,6 +728,86 @@ const deleteTask = async event => {
           v-model="form.name"
           :label="t('KANBAN.DEAL_NAME')"
         />
+        <div
+          v-if="hasContactDetails"
+          class="flex flex-col gap-2 border-t border-slate-200 pt-4 dark:border-slate-700"
+        >
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {{ t('KANBAN.CONTACT') }}
+          </h3>
+          <dl class="flex flex-col gap-1.5">
+            <div
+              v-if="deal.contact?.phone_number"
+              class="flex items-baseline gap-2 text-sm"
+            >
+              <dt
+                class="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400"
+              >
+                {{ t('KANBAN.CONTACT_PHONE') }}
+              </dt>
+              <dd
+                class="min-w-0 break-words text-slate-800 dark:text-slate-100"
+              >
+                {{ deal.contact.phone_number }}
+              </dd>
+              <button
+                type="button"
+                class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                :title="
+                  copiedContactKey === 'phone'
+                    ? t('KANBAN.COPIED')
+                    : t('KANBAN.COPY_VALUE')
+                "
+                @click="
+                  copyContactValue('phone', deal.contact.phone_number)
+                "
+              >
+                <span
+                  :class="
+                    copiedContactKey === 'phone'
+                      ? 'i-lucide-check'
+                      : 'i-lucide-copy'
+                  "
+                />
+              </button>
+            </div>
+            <div
+              v-for="attribute in filledContactAttributes"
+              :key="attribute.key"
+              class="flex items-baseline gap-2 text-sm"
+            >
+              <dt
+                class="w-24 shrink-0 truncate text-xs text-slate-500 dark:text-slate-400"
+                :title="attribute.label"
+              >
+                {{ attribute.label }}
+              </dt>
+              <dd
+                class="min-w-0 break-words text-slate-800 dark:text-slate-100"
+              >
+                {{ attribute.value }}
+              </dd>
+              <button
+                type="button"
+                class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                :title="
+                  copiedContactKey === attribute.key
+                    ? t('KANBAN.COPIED')
+                    : t('KANBAN.COPY_VALUE')
+                "
+                @click="copyContactValue(attribute.key, attribute.value)"
+              >
+                <span
+                  :class="
+                    copiedContactKey === attribute.key
+                      ? 'i-lucide-check'
+                      : 'i-lucide-copy'
+                  "
+                />
+              </button>
+            </div>
+          </dl>
+        </div>
         <div class="grid grid-cols-2 gap-4">
           <label
             class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
@@ -601,23 +826,26 @@ const deleteTask = async event => {
               </option>
             </select>
           </label>
-          <label
-            class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
-          >
-            {{ t('KANBAN.PRIORITY') }}
-            <select
-              v-model="form.priority_level"
-              class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
+              {{ t('KANBAN.PRIORITY') }}
+            </span>
+            <div class="flex gap-1">
+              <button
                 v-for="option in priorityOptions"
                 :key="option.value"
-                :value="option.value"
+                type="button"
+                class="flex h-9 w-9 items-center justify-center rounded-lg"
+                :class="priorityFlagClass(option.value)"
+                :title="option.label"
+                :aria-label="option.label"
+                :aria-pressed="form.priority_level === option.value"
+                @click="form.priority_level = option.value"
               >
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
+                <span class="i-lucide-flag text-base" />
+              </button>
+            </div>
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <Input
@@ -796,7 +1024,11 @@ const deleteTask = async event => {
               </option>
             </select>
           </label>
-          <div v-if="form.status === 'lost'" class="flex flex-col gap-2">
+          <div
+            v-if="form.status === 'lost'"
+            ref="lostReasonSectionRef"
+            class="flex flex-col gap-2"
+          >
             <label
               class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
             >
@@ -821,16 +1053,6 @@ const deleteTask = async event => {
               :placeholder="t('KANBAN.LOST_REASON_OTHER_PLACEHOLDER')"
             />
           </div>
-        </div>
-        <div>
-          <button
-            type="button"
-            :disabled="isSaving"
-            class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
-            @click="save"
-          >
-            {{ t('KANBAN.SAVE') }}
-          </button>
         </div>
 
         <div
@@ -1106,6 +1328,14 @@ const deleteTask = async event => {
       :description="t('KANBAN.DELETE_NOTE_CONFIRM')"
       :confirm-button-label="t('KANBAN.DELETE')"
       @confirm="onConfirmDeleteNote"
+    />
+    <Dialog
+      ref="confirmDeleteDealRef"
+      type="alert"
+      :title="t('KANBAN.DELETE_DEAL')"
+      :description="t('KANBAN.DELETE_DEAL_CONFIRM')"
+      :confirm-button-label="t('KANBAN.DELETE')"
+      @confirm="onConfirmDeleteDeal"
     />
   </div>
 </template>

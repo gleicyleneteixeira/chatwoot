@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import DealModal from '../kanban/components/DealModal.vue';
 
 const props = defineProps({
   conversationId: {
@@ -26,6 +27,25 @@ const confirmDialogRef = ref(null);
 const dealToDelete = ref(null);
 
 const deals = computed(() => store.getters['kanban/getContactDeals']);
+
+// Criar sem sair da conversa: o modal abre aqui mesmo, no primeiro
+// funil (o mesmo padrão da página do Kanban).
+const pipelines = computed(() => store.getters['kanban/getPipelines']);
+const createPipeline = computed(() => pipelines.value[0] || null);
+const createStages = computed(() =>
+  createPipeline.value
+    ? store.getters['kanban/getStages'](createPipeline.value.id)
+    : []
+);
+const createCustomFieldDefinitions = computed(() =>
+  createPipeline.value
+    ? store.getters['kanban/getCustomFieldDefinitions'](
+        createPipeline.value.id
+      )
+    : []
+);
+const showCreateModal = ref(false);
+const canCreate = computed(() => !!createPipeline.value);
 
 const stagesFor = pipelineId =>
   store.getters['kanban/getStages'](pipelineId);
@@ -126,13 +146,13 @@ const onConfirmDialog = async () => {
 };
 
 const onCreateDeal = () => {
-  router.push({
-    name: 'kanban_dashboard',
-    query: {
-      conversation_id: props.conversationId,
-      contact_id: props.contactId,
-    },
-  });
+  if (!canCreate.value) return;
+  showCreateModal.value = true;
+};
+
+const onDealCreated = async () => {
+  showCreateModal.value = false;
+  await refresh();
 };
 
 const onOpenKanban = () => {
@@ -149,7 +169,8 @@ onMounted(loadDeals);
     <div class="flex flex-wrap gap-2">
       <button
         type="button"
-        class="rounded-md bg-woot-500 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-woot-600"
+        :disabled="!canCreate"
+        class="rounded-md bg-woot-500 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-woot-600 disabled:opacity-50"
         @click="onCreateDeal"
       >
         {{ $t('KANBAN.CREATE_FROM_CONVERSATION') }}
@@ -269,6 +290,17 @@ onMounted(loadDeals);
       :description="$t('KANBAN.DELETE_DEAL_CONFIRM')"
       :confirm-button-label="$t('KANBAN.DELETE')"
       @confirm="onConfirmDialog"
+    />
+    <DealModal
+      v-if="showCreateModal && createPipeline"
+      :stages="createStages"
+      :pipeline-id="createPipeline.id"
+      :pipeline-source="createPipeline.source"
+      :custom-field-definitions="createCustomFieldDefinitions"
+      :prefilled-contact-id="contactId"
+      :prefilled-conversation-id="conversationId"
+      @close="showCreateModal = false"
+      @saved="onDealCreated"
     />
   </div>
 </template>
