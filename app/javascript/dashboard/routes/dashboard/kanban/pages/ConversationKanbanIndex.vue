@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
@@ -57,6 +57,19 @@ const isLoading = ref(false);
 const inboxFilter = ref('');
 const searchQuery = ref('');
 const lastUpdatedAt = ref(null);
+// 15 por coluna de cada vez: a tela abre rápido e o resto vem rolando
+// a coluna. A API não devolve total de páginas, então "tem mais" é:
+// a página veio cheia (15). Se veio com menos, acabou.
+const PAGE_SIZE = 15;
+const pageByStatus = ref({ open: 1, pending: 1, resolved: 1 });
+const hasMoreByStatus = ref({ open: true, pending: true, resolved: true });
+const loadingMoreByStatus = ref({
+  open: false,
+  pending: false,
+  resolved: false,
+});
+const showSearch = ref(false);
+const searchInput = ref(null);
 
 const inboxes = useMapGetter('inboxes/getInboxes');
 const accountLabels = useMapGetter('labels/getLabels');
@@ -117,28 +130,87 @@ const appliedLabelsForSelection = computed(() => {
 });
 
 // Lista de conversas pela API que a lista de conversas já usa:
-// GET /api/v1/accounts/:id/conversations?status=&inbox_id=&page=1
-// (ConversationApi.get). Uma página por coluna, as mais recentes primeiro.
-const loadColumn = async status => {
+// GET /api/v1/accounts/:id/conversations?status=&inbox_id=&page=1&per_page=15
+// (ConversationApi.get). 15 por coluna, as mais recentes primeiro; o
+// resto vem rolando a coluna (loadMore).
+const loadColumn = async (status, page = 1) => {
   const { data } = await ConversationApi.get({
     status,
     inboxId: inboxFilter.value ? Number(inboxFilter.value) : undefined,
     assigneeType: 'all',
-    page: 1,
+    page,
+    perPage: PAGE_SIZE,
   });
-  columns.value[status] = data?.data?.payload || [];
+  const payload = data?.data?.payload || [];
+  if (page === 1) {
+    columns.value[status] = payload;
+  } else {
+    const seen = new Set(columns.value[status].map(item => item.id));
+    columns.value[status] = [
+      ...columns.value[status],
+      ...payload.filter(item => !seen.has(item.id)),
+    ];
+  }
+  pageByStatus.value[status] = page;
+  hasMoreByStatus.value[status] = payload.length === PAGE_SIZE;
 };
 
 const loadBoard = async () => {
   isLoading.value = true;
+  pageByStatus.value = { open: 1, pending: 1, resolved: 1 };
+  hasMoreByStatus.value = { open: true, pending: true, resolved: true };
+  const loads = STATUSES.map(status => loadColumn(status));
   try {
-    await Promise.all(STATUSES.map(loadColumn));
+    // O quadro aparece quando a primeira coluna chegar; as outras
+    // continuam carregando e aparecem sozinhas, sem travar a tela.
+    await Promise.race(loads.map(promise => promise.catch(() => null)));
     lastUpdatedAt.value = new Date();
-  } catch (error) {
-    useAlert(t('KANBAN.CONVERSATION_KANBAN_LOAD_ERROR'));
   } finally {
     isLoading.value = false;
   }
+  const results = await Promise.allSettled(loads);
+  if (results.every(result => result.status === 'rejected')) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_LOAD_ERROR'));
+  }
+};
+
+const loadMore = async status => {
+  if (
+    !hasMoreByStatus.value[status] ||
+    loadingMoreByStatus.value[status] ||
+    isSearching.value
+  ) {
+    return;
+  }
+  loadingMoreByStatus.value[status] = true;
+  try {
+    await loadColumn(status, pageByStatus.value[status] + 1);
+  } catch (error) {
+    // Falha silenciosa aqui: a coluna continua com o que já tem e
+    // o botão Atualizar recarrega tudo.
+  } finally {
+    loadingMoreByStatus.value[status] = false;
+  }
+};
+
+// Rola a coluna até quase o fim e carrega a próxima página de 15.
+const onColumnScroll = (status, event) => {
+  const el = event.target;
+  if (!el) return;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 200) {
+    loadMore(status);
+  }
+};
+
+const onShowSearch = async () => {
+  showSearch.value = true;
+  await nextTick();
+  searchInput.value?.focus();
+};
+
+const onHideSearch = () => {
+  showSearch.value = false;
+  searchQuery.value = '';
 };
 
 const loadOpenColumn = async () => {
@@ -319,12 +391,33 @@ const onBulkAssignTeam = team =>
           {{ inbox.name }}
         </option>
       </select>
-      <input
-        v-model="searchQuery"
-        type="text"
-        :placeholder="t('KANBAN.CONVERSATION_KANBAN_SEARCH')"
-        class="w-64 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-      />
+      <button
+        v-if="!showSearch"
+        type="button"
+        :title="t('KANBAN.CONVERSATION_KANBAN_SEARCH')"
+        class="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        @click="onShowSearch"
+      >
+        <span class="i-lucide-search size-4" />
+      </button>
+      <div v-else class="flex items-center gap-1">
+        <input
+          ref="searchInput"
+          v-model="searchQuery"
+          type="text"
+          :placeholder="t('KANBAN.CONVERSATION_KANBAN_SEARCH')"
+          class="w-48 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          @keyup.esc="onHideSearch"
+        />
+        <button
+          type="button"
+          :title="t('KANBAN.CONVERSATION_KANBAN_SEARCH_CLOSE')"
+          class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+          @click="onHideSearch"
+        >
+          <span class="i-lucide-x size-4" />
+        </button>
+      </div>
       <span
         v-if="lastUpdatedLabel"
         class="text-xs text-slate-400 dark:text-slate-500"
@@ -417,6 +510,7 @@ const onBulkAssignTeam = team =>
           :delay-on-touch-only="true"
           class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2"
           @change="onListChange(status, $event)"
+          @scroll="onColumnScroll(status, $event)"
         >
           <template #item="{ element: conversation }">
             <ConversationKanbanCard
@@ -429,6 +523,13 @@ const onBulkAssignTeam = team =>
             />
           </template>
         </Draggable>
+        <div
+          v-if="loadingMoreByStatus[status]"
+          class="flex items-center justify-center gap-2 px-3 pb-3 text-xs text-slate-400 dark:text-slate-500"
+        >
+          <Spinner :size="14" />
+          {{ t('KANBAN.CONVERSATION_KANBAN_LOADING_MORE') }}
+        </div>
         <p
           v-if="displayedConversations(status).length === 0"
           class="px-3 pb-3 text-center text-sm text-slate-400 dark:text-slate-500"

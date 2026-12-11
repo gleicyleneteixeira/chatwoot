@@ -215,36 +215,44 @@ onMounted(loadDeals);
             </option>
           </select>
         </label>
-        <div v-if="deal.status === 'open'" class="flex flex-wrap gap-2">
+        <div v-if="deal.status === 'open'" class="flex gap-1.5">
           <button
             type="button"
-            class="rounded-md bg-green-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-green-700"
+            class="flex h-8 w-8 items-center justify-center rounded-md bg-green-600 text-white hover:bg-green-700"
+            :title="$t('KANBAN.MARK_AS_WON')"
+            :aria-label="$t('KANBAN.MARK_AS_WON')"
             @click="onMarkAsWon(deal)"
           >
-            {{ $t('KANBAN.MARK_AS_WON') }}
+            <span class="i-lucide-check text-base" />
           </button>
           <button
             type="button"
-            class="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+            class="flex h-8 w-8 items-center justify-center rounded-md bg-red-600 text-white hover:bg-red-700"
+            :title="$t('KANBAN.MARK_AS_LOST')"
+            :aria-label="$t('KANBAN.MARK_AS_LOST')"
             @click="onMarkAsLost(deal)"
           >
-            {{ $t('KANBAN.MARK_AS_LOST') }}
+            <span class="i-lucide-circle-x text-base" />
           </button>
           <button
             type="button"
-            class="rounded-md border border-n-weak px-2.5 py-1.5 text-xs font-medium text-n-slate-12 hover:bg-n-solid-2"
+            class="flex h-8 w-8 items-center justify-center rounded-md border border-n-weak text-n-slate-12 hover:bg-n-solid-2"
+            :title="$t('KANBAN.DELETE')"
+            :aria-label="$t('KANBAN.DELETE')"
             @click="onRequestDelete(deal)"
           >
-            {{ $t('KANBAN.DELETE') }}
+            <span class="i-lucide-trash-2 text-base" />
           </button>
         </div>
-        <div v-else class="flex flex-wrap gap-2">
+        <div v-else class="flex gap-1.5">
           <button
             type="button"
-            class="rounded-md border border-n-weak px-2.5 py-1.5 text-xs font-medium text-n-slate-12 hover:bg-n-solid-2"
+            class="flex h-8 w-8 items-center justify-center rounded-md border border-n-weak text-n-slate-12 hover:bg-n-solid-2"
+            :title="$t('KANBAN.DELETE')"
+            :aria-label="$t('KANBAN.DELETE')"
             @click="onRequestDelete(deal)"
           >
-            {{ $t('KANBAN.DELETE') }}
+            <span class="i-lucide-trash-2 text-base" />
           </button>
         </div>
       </div>

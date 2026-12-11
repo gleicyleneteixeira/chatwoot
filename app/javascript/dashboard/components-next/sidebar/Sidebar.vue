@@ -370,6 +370,13 @@ const reportRoutes = computed(() => newReportRoutes());
 const menuItems = computed(() => {
   return [
     {
+      name: 'Leads',
+      label: t('SIDEBAR.LEADS'),
+      icon: 'i-lucide-users-round',
+      to: accountScopedRoute('conversation_kanban'),
+      activeOn: ['conversation_kanban'],
+    },
+    {
       name: 'Conversation',
       label: t('SIDEBAR.CONVERSATIONS'),
       icon: 'i-lucide-message-circle',
@@ -489,13 +496,6 @@ const menuItems = computed(() => {
           })),
         },
       ],
-    },
-    {
-      name: 'Leads',
-      label: t('SIDEBAR.LEADS'),
-      icon: 'i-lucide-users-round',
-      to: accountScopedRoute('conversation_kanban'),
-      activeOn: ['conversation_kanban'],
     },
     {
       name: 'Contacts',

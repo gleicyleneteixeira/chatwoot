@@ -351,8 +351,21 @@ class ConversationFinder
     if params[:updated_within].present?
       @conversations.where('conversations.updated_at > ?', Time.zone.now - params[:updated_within].to_i.seconds)
     else
-      @conversations.page(current_page).per(ENV.fetch('CONVERSATION_RESULTS_PER_PAGE', '25').to_i)
+      @conversations.page(current_page).per(results_per_page)
     end
+  end
+
+  # Quantidade por página: a lista normal não manda nada e continua com
+  # o padrão do ambiente (25); quem manda per_page (ex.: o kanban de
+  # conversas, com 15) recebe no máximo o padrão — nunca mais que a lista.
+  def results_per_page
+    default = ENV.fetch('CONVERSATION_RESULTS_PER_PAGE', '25').to_i
+    requested = Integer(params[:per_page])
+    return default if requested <= 0
+
+    [requested, default].min
+  rescue StandardError
+    25
   end
 end
 ConversationFinder.prepend_mod_with('ConversationFinder')
