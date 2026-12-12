@@ -15,13 +15,13 @@
     },
     "TAB_HEADING": "Conversas",
     "MENTION_HEADING": "Menções",
-    "UNATTENDED_HEADING": "Não Atendidas",
+    "UNATTENDED_HEADING": "Não Respondidas",
     "SEARCH": {
       "INPUT": "Pesquisar pessoas, conversas, respostas salvas .."
     },
     "FILTER_ALL": "Todos",
     "ASSIGNEE_TYPE_TABS": {
-      "waiting": "Não atendida",
+      "waiting": "Não respondidas",
       "me": "Minhas",
       "unassigned": "Não atribuídas",
       "all": "Todos",

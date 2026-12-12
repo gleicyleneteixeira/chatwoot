@@ -223,6 +223,71 @@ describe ConversationFinder do
       end
     end
 
+    context 'with attention_filter' do
+      let(:params) { { status: 'open', assignee_type: 'all', attention_filter: attention_filter } }
+      let(:attention_filter) { 'unattended' }
+
+      # Já respondida: primeira resposta humana registrada e ninguém
+      # devendo resposta. update_columns porque o before_create sempre
+      # preenche o waiting_since.
+      let!(:replied_conversation) do
+        conversation = create(:conversation, account: account, inbox: inbox, assignee: user_1)
+        conversation.update_columns(first_reply_created_at: 1.hour.ago, waiting_since: nil)
+        conversation
+      end
+
+      # Já respondemos uma vez, mas o contato falou de novo depois:
+      # volta a ser não respondida.
+      let!(:waiting_again_conversation) do
+        conversation = create(:conversation, account: account, inbox: inbox, assignee: user_1)
+        conversation.update_columns(first_reply_created_at: 1.hour.ago, waiting_since: 5.minutes.ago)
+        conversation
+      end
+
+      context 'when unattended' do
+        it 'includes conversations without a human reply or waiting for one' do
+          result = conversation_finder.perform
+          ids = result[:conversations].map(&:id)
+
+          expect(ids).to include(waiting_again_conversation.id)
+          expect(ids).not_to include(replied_conversation.id)
+        end
+      end
+
+      context 'when replied' do
+        let(:attention_filter) { 'replied' }
+
+        it 'includes only conversations already answered and not waiting' do
+          result = conversation_finder.perform
+          ids = result[:conversations].map(&:id)
+
+          expect(ids).to include(replied_conversation.id)
+          expect(ids).not_to include(waiting_again_conversation.id)
+        end
+      end
+
+      context 'when unread' do
+        let(:attention_filter) { 'unread' }
+
+        it 'includes only conversations with incoming messages after the last agent read' do
+          unread_conversation = create(:conversation, account: account, inbox: inbox,
+                                                      agent_last_seen_at: 1.hour.ago)
+          read_conversation = create(:conversation, account: account, inbox: inbox,
+                                                    agent_last_seen_at: 1.minute.from_now)
+          [unread_conversation, read_conversation].each do |conversation|
+            create(:message, account: account, inbox: inbox, conversation: conversation,
+                             message_type: :incoming, created_at: 5.minutes.ago)
+          end
+
+          result = conversation_finder.perform
+          ids = result[:conversations].map(&:id)
+
+          expect(ids).to include(unread_conversation.id)
+          expect(ids).not_to include(read_conversation.id)
+        end
+      end
+    end
+
     context 'with status all' do
       let(:params) { { status: 'all' } }
 

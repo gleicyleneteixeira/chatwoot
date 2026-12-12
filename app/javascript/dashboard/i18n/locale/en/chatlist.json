@@ -15,13 +15,13 @@
     },
     "TAB_HEADING": "Conversations",
     "MENTION_HEADING": "Mentions",
-    "UNATTENDED_HEADING": "Unattended",
+    "UNATTENDED_HEADING": "Unanswered",
     "SEARCH": {
       "INPUT": "Search for People, Chats, Saved Replies .."
     },
     "FILTER_ALL": "All",
     "ASSIGNEE_TYPE_TABS": {
-      "waiting": "Unattended",
+      "waiting": "Unanswered",
       "me": "Mine",
       "unassigned": "Unassigned",
       "all": "All",

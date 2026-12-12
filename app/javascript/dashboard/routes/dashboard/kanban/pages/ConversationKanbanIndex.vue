@@ -27,6 +27,21 @@ const router = useRouter();
 const { accountId } = useAccount();
 
 const STATUSES = ['open', 'pending', 'resolved'];
+// Filtro de atenção do quadro: quem está esperando resposta, quem
+// tem mensagem não lida, quem já foi respondido, ou todas. O valor
+// vai para o servidor como attention_filter; '' é todas (sem filtro).
+const ATTENTION_FILTERS = [
+  { value: '', labelKey: 'KANBAN.CONVERSATION_KANBAN_ALL' },
+  {
+    value: 'unattended',
+    labelKey: 'KANBAN.CONVERSATION_KANBAN_ATTENTION_UNANSWERED',
+  },
+  { value: 'unread', labelKey: 'KANBAN.CONVERSATION_KANBAN_ATTENTION_UNREAD' },
+  {
+    value: 'replied',
+    labelKey: 'KANBAN.CONVERSATION_KANBAN_ATTENTION_REPLIED',
+  },
+];
 // Cabeçalho da coluna em cor sólida e alto contraste nos dois modos:
 // claro pastel sólido com texto escuro, escuro sólido com texto branco.
 // Sem opacidade: no print da usuária o "Aberto" estava claro sobre
@@ -74,6 +89,8 @@ const loadingMoreByStatus = ref({
 const showSearch = ref(false);
 const searchInput = ref(null);
 const showInboxMenu = ref(false);
+const attentionFilter = ref('');
+const showAttentionMenu = ref(false);
 // Sem quadradinho no card até segurar: o modo de seleção só entra
 // com o toque longo no card.
 const selectionMode = ref(false);
@@ -127,6 +144,37 @@ const onSelectInbox = id => {
   loadBoard();
 };
 
+const attentionFilterLabel = computed(() => {
+  const option = ATTENTION_FILTERS.find(
+    item => item.value === attentionFilter.value
+  );
+  return t(option?.labelKey || 'KANBAN.CONVERSATION_KANBAN_ALL');
+});
+
+const onSelectAttention = value => {
+  attentionFilter.value = value;
+  showAttentionMenu.value = false;
+  loadBoard();
+};
+
+// Mesmo critério do servidor (attention_filter), para os eventos ao
+// vivo não colocarem no quadro um card fora do filtro. Os campos vêm
+// como epoch (0 = vazio) tanto na lista quanto no websocket.
+// Respondidas é o complemento exato de não respondidas: já houve
+// resposta humana e não estamos devendo resposta.
+const matchesAttentionFilter = conversation => {
+  switch (attentionFilter.value) {
+    case 'unattended':
+      return !conversation.first_reply_created_at || !!conversation.waiting_since;
+    case 'unread':
+      return (conversation.unread_count || 0) > 0;
+    case 'replied':
+      return !!conversation.first_reply_created_at && !conversation.waiting_since;
+    default:
+      return true;
+  }
+};
+
 const matchesSearch = conversation => {
   const query = searchQuery.value.trim().toLowerCase();
   if (!query) return true;
@@ -161,6 +209,7 @@ const loadColumn = async (status, page = 1) => {
     status,
     inboxId: inboxFilter.value ? Number(inboxFilter.value) : undefined,
     assigneeType: 'all',
+    attentionFilter: attentionFilter.value || undefined,
     page,
     perPage: PAGE_SIZE,
   });
@@ -254,6 +303,7 @@ const onConversationCreatedLive = conversation => {
   if (!conversation || conversation.status !== 'open') return;
   if (inboxFilter.value && Number(inboxFilter.value) !== conversation.inbox_id)
     return;
+  if (!matchesAttentionFilter(conversation)) return;
   const open = columns.value.open;
   if (open.some(item => item.id === conversation.id)) return;
   open.unshift(conversation);
@@ -276,17 +326,29 @@ const onConversationUpdatedLive = conversation => {
       item => item.id === conversation.id
     );
     if (index > -1) {
-      columns.value[fromStatus][index] = {
+      const merged = {
         ...columns.value[fromStatus][index],
         ...conversation,
       };
+      // Com filtro ativo, quem deixou de casar com ele sai do quadro
+      // (ex.: respondemos e o card some de Não respondidas).
+      if (matchesAttentionFilter(merged)) {
+        columns.value[fromStatus][index] = merged;
+      } else {
+        columns.value[fromStatus] = columns.value[fromStatus].filter(
+          item => item.id !== conversation.id
+        );
+      }
     }
     return;
   }
   columns.value[fromStatus] = columns.value[fromStatus].filter(
     item => item.id !== conversation.id
   );
-  if (STATUSES.includes(conversation.status)) {
+  if (
+    STATUSES.includes(conversation.status) &&
+    matchesAttentionFilter(conversation)
+  ) {
     columns.value[conversation.status].unshift({
       ...conversation,
       status: conversation.status,
@@ -414,7 +476,20 @@ const onListChange = async (status, event) => {
   try {
     await ConversationApi.toggleStatus({ conversationId, status });
     const moved = columns.value[status].find(item => item.id === conversationId);
-    if (moved) moved.status = status;
+    if (moved) {
+      moved.status = status;
+      // Resolver limpa o waiting_since no servidor; espelha aqui para
+      // o critério do filtro enxergar o estado novo.
+      if (status === 'resolved') moved.waiting_since = 0;
+      // Com filtro ativo, quem não casa mais com ele sai do quadro:
+      // é o que o filtro significa (ex.: arrastar para Resolvido uma
+      // conversa já respondida tira ela de Não respondidas).
+      if (!matchesAttentionFilter(moved)) {
+        columns.value[status] = columns.value[status].filter(
+          item => item.id !== conversationId
+        );
+      }
+    }
     lastUpdatedAt.value = new Date();
   } catch (error) {
     useAlert(t('KANBAN.CONVERSATION_KANBAN_MOVE_ERROR'));
@@ -492,6 +567,48 @@ const onBulkAssignTeam = team =>
               <span class="truncate">{{ inbox.name }}</span>
               <span
                 v-if="Number(inboxFilter) === inbox.id"
+                class="i-lucide-check size-4 shrink-0 text-violet-500"
+              />
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div
+        class="relative"
+        v-on-click-outside="() => (showAttentionMenu = false)"
+        @keydown.esc="showAttentionMenu = false"
+      >
+        <button
+          type="button"
+          :title="t('KANBAN.CONVERSATION_KANBAN_ATTENTION_FILTER')"
+          class="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          :class="
+            attentionFilter
+              ? 'border-violet-400 text-violet-700 dark:border-violet-500 dark:text-violet-300'
+              : ''
+          "
+          @click="showAttentionMenu = !showAttentionMenu"
+        >
+          <span class="i-lucide-filter size-4 shrink-0" />
+          <span class="max-w-40 truncate">{{ attentionFilterLabel }}</span>
+          <span
+            class="i-lucide-chevron-down size-4 shrink-0 transition-transform"
+            :class="showAttentionMenu ? 'rotate-180' : ''"
+          />
+        </button>
+        <ul
+          v-if="showAttentionMenu"
+          class="absolute left-0 z-20 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+        >
+          <li v-for="option in ATTENTION_FILTERS" :key="option.value">
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="onSelectAttention(option.value)"
+            >
+              <span class="truncate">{{ t(option.labelKey) }}</span>
+              <span
+                v-if="attentionFilter === option.value"
                 class="i-lucide-check size-4 shrink-0 text-violet-500"
               />
             </button>

@@ -100,7 +100,7 @@
         "ERROR": ""
       },
       "AUTO_RESOLVE_IGNORE_WAITING": {
-        "LABEL": "Excluir conversas não atendidas",
+        "LABEL": "Excluir conversas não respondidas",
         "HELP": "Se ativado, o sistema não resolverá conversas que estiverem aguardando a resposta de um atendente."
       },
       "AUDIO_TRANSCRIPTION": {
@@ -135,10 +135,6 @@
           "SUCCESS": "Preferência do editor atualizada com sucesso",
           "ERROR": "Falha ao atualizar a preferência do editor"
         }
-      },
-      "WAITING_CONVERSATIONS_SECTION": {
-        "TITLE": "Conversas aguardando",
-        "NOTE": "Abrir automaticamente as conversas que estão aguardando resposta na aba Aguardando."
       },
       "AUTO_RESOLVE_DURATION": {
         "LABEL": "Tempo de inatividade para resolução",

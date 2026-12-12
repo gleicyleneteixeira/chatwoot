@@ -534,7 +534,7 @@
       "HEADER": "Conversas Abertas",
       "LOADING_MESSAGE": "Carregando métricas de conversa...",
       "OPEN": "Abertas",
-      "UNATTENDED": "Não atendidas",
+      "UNATTENDED": "Não respondidas",
       "UNASSIGNED": "Não atribuídas",
       "PENDING": "Pendentes"
     },
@@ -559,7 +559,7 @@
       "TABLE_HEADER": {
         "AGENT": "Agente",
         "OPEN": "Abertas",
-        "UNATTENDED": "Não atendidas",
+        "UNATTENDED": "Não respondidas",
         "STATUS": "Status"
       }
     },
@@ -571,7 +571,7 @@
       "TABLE_HEADER": {
         "TEAM": "Time",
         "OPEN": "Abrir",
-        "UNATTENDED": "Não atendidas",
+        "UNATTENDED": "Não respondidas",
         "STATUS": "Status"
       }
     },

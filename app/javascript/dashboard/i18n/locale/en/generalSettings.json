@@ -100,7 +100,7 @@
         "ERROR": ""
       },
       "AUTO_RESOLVE_IGNORE_WAITING": {
-        "LABEL": "Exclude unattended conversations",
+        "LABEL": "Exclude unanswered conversations",
         "HELP": "When enabled, the system will skip resolving conversations that are still waiting for an agent's reply."
       },
       "AUDIO_TRANSCRIPTION": {
@@ -135,10 +135,6 @@
           "SUCCESS": "Editor preference updated successfully",
           "ERROR": "Failed to update the editor preference"
         }
-      },
-      "WAITING_CONVERSATIONS_SECTION": {
-        "TITLE": "Waiting conversations",
-        "NOTE": "Open conversations that are waiting for a reply in the Waiting tab by default."
       },
       "AUTO_RESOLVE_DURATION": {
         "LABEL": "Inactivity duration for resolution",

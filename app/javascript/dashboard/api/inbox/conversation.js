@@ -15,6 +15,7 @@ class ConversationApi extends ApiClient {
     labels,
     teamId,
     conversationType,
+    attentionFilter,
     sortBy,
     updatedWithin,
   }) {
@@ -28,6 +29,7 @@ class ConversationApi extends ApiClient {
         per_page: perPage,
         labels,
         conversation_type: conversationType,
+        attention_filter: attentionFilter,
         sort_by: sortBy,
         updated_within: updatedWithin,
       },

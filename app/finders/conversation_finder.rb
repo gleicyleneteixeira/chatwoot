@@ -45,6 +45,7 @@ class ConversationFinder
       set_count_for_all_conversations
 
     filter_by_assignee_type
+    filter_by_attention
     filter_internal_conversations unless internal_request?
 
     {
@@ -153,6 +154,32 @@ class ConversationFinder
       @conversations = @conversations.where(inbox_id: internal_inbox_scope)
     end
     @conversations = @conversations.non_group_conversations unless %w[me groups].include?(@assignee_type)
+    @conversations
+  end
+
+  # Filtro do kanban de conversas (Leads): não respondidas, não lidas
+  # ou respondidas. Aplicado depois da contagem, como o
+  # filter_by_assignee_type, para não mudar os contadores que a lista
+  # de conversas usa. "Respondidas" é o complemento exato de não
+  # respondidas: já houve resposta humana e não estamos devendo
+  # resposta (waiting_since vazio).
+  def filter_by_attention
+    case params[:attention_filter]
+    when 'unattended'
+      @conversations = @conversations.unattended
+    when 'unread'
+      # Mesma condição de Conversation.unread_messages_condition:
+      # existe mensagem recebida depois da última leitura do agente.
+      @conversations = @conversations.where(
+        'EXISTS (SELECT 1 FROM messages WHERE messages.conversation_id = conversations.id ' \
+        'AND messages.account_id = conversations.account_id ' \
+        'AND messages.message_type = ? ' \
+        'AND (conversations.agent_last_seen_at IS NULL OR messages.created_at > conversations.agent_last_seen_at))',
+        Message.message_types[:incoming]
+      )
+    when 'replied'
+      @conversations = @conversations.where.not(first_reply_created_at: nil).where(waiting_since: nil)
+    end
     @conversations
   end
 

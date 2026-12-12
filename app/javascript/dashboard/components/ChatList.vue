@@ -180,10 +180,6 @@ const hideUnassignedForAgents = computed(() => {
   );
 });
 
-const isWaitingConversationsDefaultEnabled = computed(() => {
-  return uiSettings.value.open_waiting_conversations_by_default ?? false;
-});
-
 const hasAppliedFilters = computed(() => {
   return appliedFilters.value.length !== 0;
 });
@@ -235,9 +231,6 @@ const assigneeTabItems = computed(() => {
     item => item.permissions
   )
     .filter(({ key }) => {
-      if (!isWaitingConversationsDefaultEnabled.value && key === 'waiting') {
-        return false;
-      }
       if (hideAllChatsForAgents.value && key === 'all') {
         return false;
       }
@@ -515,7 +508,7 @@ function setFiltersFromUISettings() {
   )
     ? orderBy
     : wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC;
-  if (isWaitingConversationsDefaultEnabled.value && !props.conversationType) {
+  if (!props.conversationType) {
     activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.WAITING;
   } else {
     activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.ME;

@@ -1,5 +1,4 @@
 <script>
-import { computed } from 'vue';
 import { useVuelidate } from '@vuelidate/core';
 import { required } from '@vuelidate/validators';
 import { mapGetters } from 'vuex';
@@ -12,7 +11,6 @@ import WithLabel from 'v3/components/Form/WithLabel.vue';
 import NextInput from 'next/input/Input.vue';
 import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
-import SwitchControl from 'next/switch/Switch.vue';
 import AccountId from './components/AccountId.vue';
 import BuildInfo from './components/BuildInfo.vue';
 import AccountDelete from './components/AccountDelete.vue';
@@ -34,31 +32,20 @@ export default {
     LegacyMessageComposer,
     TeamConversationsInMine,
     SectionLayout,
-    SwitchControl,
     WithLabel,
     NextInput,
   },
   setup() {
-    const { updateUISettings, uiSettings } = useUISettings();
+    const { uiSettings } = useUISettings();
     const { enabledLanguages } = useConfig();
     const { accountId } = useAccount();
     const v$ = useVuelidate();
-    const openWaitingConversationsByDefault = computed({
-      get: () =>
-        uiSettings.value.open_waiting_conversations_by_default ?? false,
-      set: value =>
-        updateUISettings({
-          open_waiting_conversations_by_default: value,
-        }),
-    });
 
     return {
-      updateUISettings,
       uiSettings,
       v$,
       enabledLanguages,
       accountId,
-      openWaitingConversationsByDefault,
     };
   },
   data() {
@@ -278,19 +265,6 @@ export default {
     <DeletedMessageContent />
     <TeamConversationsInMine />
     <LegacyMessageComposer />
-    <SectionLayout
-      with-border
-      :title="$t('GENERAL_SETTINGS.FORM.WAITING_CONVERSATIONS_SECTION.TITLE')"
-      :description="
-        $t('GENERAL_SETTINGS.FORM.WAITING_CONVERSATIONS_SECTION.NOTE')
-      "
-    >
-      <template #headerActions>
-        <div class="flex justify-end">
-          <SwitchControl v-model="openWaitingConversationsByDefault" />
-        </div>
-      </template>
-    </SectionLayout>
     <AccountId />
     <div v-if="!uiFlags.isFetchingItem && isOnChatwootCloud">
       <AccountDelete />
