@@ -52,17 +52,22 @@ const stagesFor = pipelineId =>
 
 const loadDeals = async () => {
   if (!props.contactId) return;
-  isLoading.value = true;
+  // Só mostra "Carregando" sem nada na tela; trocar de contato mantém
+  // a lista visível até os negócios novos chegarem.
+  isLoading.value = deals.value.length === 0;
   try {
-    await store.dispatch('kanban/getPipelines');
-    await store.dispatch('kanban/getContactDeals', props.contactId);
+    // Funis só na primeira vez da sessão (as mutações mantêm nomes de
+    // etapa atualizados) e em paralelo com os negócios do contato:
+    // abrir conversa não pode custar dois pedidos pesados em fila.
+    const loads = [store.dispatch('kanban/getContactDeals', props.contactId)];
+    if (pipelines.value.length === 0) {
+      loads.push(store.dispatch('kanban/getPipelines'));
+    }
+    await Promise.all(loads);
   } finally {
     isLoading.value = false;
   }
 };
-
-const refresh = () =>
-  store.dispatch('kanban/getContactDeals', props.contactId);
 
 const formatAmount = cents =>
   new Intl.NumberFormat('pt-BR', {
@@ -101,7 +106,6 @@ const onMoveStage = async (deal, stageId) => {
       stageId: Number(stageId),
       position: deal.position,
     });
-    await refresh();
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -110,7 +114,6 @@ const onMoveStage = async (deal, stageId) => {
 const onMarkAsWon = async deal => {
   try {
     await store.dispatch('kanban/markDealAsWon', deal.id);
-    await refresh();
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -122,7 +125,6 @@ const onMarkAsLost = async deal => {
       id: deal.id,
       lostReason: '',
     });
-    await refresh();
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -139,7 +141,6 @@ const onConfirmDialog = async () => {
   if (!deal) return;
   try {
     await store.dispatch('kanban/deleteDeal', deal.id);
-    await refresh();
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -150,9 +151,8 @@ const onCreateDeal = () => {
   showCreateModal.value = true;
 };
 
-const onDealCreated = async () => {
+const onDealCreated = () => {
   showCreateModal.value = false;
-  await refresh();
 };
 
 const onOpenKanban = () => {

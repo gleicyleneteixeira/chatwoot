@@ -22,7 +22,9 @@ const store = useStore();
 const customerLtv = computed(() => store.getters['kanban/getCustomerLtv']);
 
 onMounted(() => {
-  store.dispatch('kanban/getCustomerLtv');
+  if (!customerLtv.value?.length) {
+    store.dispatch('kanban/getCustomerLtv');
+  }
 });
 
 const formatBRL = value =>

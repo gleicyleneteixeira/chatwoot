@@ -71,6 +71,26 @@ const formatContextWindow = value => {
   return `${value}`;
 };
 
+// Aplica a credencial devolvida pela ação na lista local, sem recarregar
+// tudo (recarregar ligava o loading da tela inteira e piscava).
+const upsertCredential = credential => {
+  const { discovery, ...rest } = credential;
+  const index = credentials.value.findIndex(c => c.id === rest.id);
+  if (index === -1) {
+    credentials.value = [...credentials.value, rest];
+  } else {
+    credentials.value = credentials.value.map((c, i) =>
+      i === index ? { ...c, ...rest } : c
+    );
+  }
+};
+
+const patchCredential = (id, changes) => {
+  credentials.value = credentials.value.map(c =>
+    c.id === id ? { ...c, ...changes } : c
+  );
+};
+
 const loadCredentials = async () => {
   isLoading.value = true;
   try {
@@ -138,7 +158,7 @@ const saveCredential = async () => {
       );
     }
     showForm.value = false;
-    await loadCredentials();
+    upsertCredential(data);
   } catch (error) {
     if (error?.response?.status === 422) {
       useAlert(t('AI_HUB.KEY_INVALID'));
@@ -170,7 +190,10 @@ const testConnection = async credential => {
     } else {
       useAlert(t('AI_HUB.TEST_ERROR'));
     }
-    await loadCredentials();
+    patchCredential(credential.id, {
+      status: data.status,
+      ...(data.status === 'ok' ? { last_error: null } : {}),
+    });
   } catch {
     useAlert(t('AI_HUB.TEST_ERROR'));
   } finally {
@@ -185,7 +208,12 @@ const discoverModels = async credential => {
     useAlert(
       t('AI_HUB.DISCOVERED', { discovered: data.discovered, free: data.free })
     );
-    await loadCredentials();
+    patchCredential(credential.id, {
+      status: data.status,
+      models_count: data.discovered,
+      free_models_count: data.free,
+      ...(data.status === 'ok' ? { last_error: null } : {}),
+    });
     if (expandedId.value === credential.id) {
       await loadModels(credential);
     }
@@ -241,9 +269,10 @@ const confirmDelete = credential => {
 const deleteCredential = async () => {
   if (!credentialToDelete.value) return;
   try {
-    await AiHubAPI.delete(credentialToDelete.value.id);
+    const deletedId = credentialToDelete.value.id;
+    await AiHubAPI.delete(deletedId);
     useAlert(t('AI_HUB.DELETED'));
-    await loadCredentials();
+    credentials.value = credentials.value.filter(c => c.id !== deletedId);
   } catch {
     useAlert(t('AI_HUB.TEST_ERROR'));
   } finally {
